@@ -1,4 +1,4 @@
-import { scaleLinear, scaleLog, select as d3select, easeCubicInOut } from "d3";
+import { scaleLinear, select as d3select, easeCubicInOut } from "d3";
 
 export const greyWaveCodes = [1807, 1842, 4076, 649, 611, 4074, 670, 676, 1211, 1233];
 const scatterLabels = new Map([[649, "Toilets"], [1807, "Floors"], [670, "Recliners"], [464, "Knives"], [1205, "Basketball"]]);
@@ -119,23 +119,8 @@ export function makeExplorer(D) {
         ["count", "Estimated visits"],
         ["share", "Share of visits"],
       ]),
-    product: () => select("inspect", "Inspect product", []),
   };
 
-  // Greedy word wrap; the last allowed line ends in an ellipsis when the name runs longer.
-  const wrap = (text, width, maxLines) => {
-    const lines = [];
-    for (const word of text.split(" ")) {
-      const last = lines.length - 1;
-      if (last >= 0 && (lines[last] + " " + word).length <= width)
-        lines[last] += " " + word;
-      else lines.push(word);
-    }
-    if (lines.length <= maxLines) return lines;
-    const kept = lines.slice(0, maxLines);
-    kept[maxLines - 1] = `${kept[maxLines - 1].slice(0, width - 1)}…`;
-    return kept;
-  };
   const codeLabel = (p) => String(D.codes[p]).padStart(4, "0");
   // Concise display names. NEISS titles are long ("Sofas, couches, davenports, divans or studio couches"),
   // so views use a short name and keep the full title for hover. Rule: drop parentheticals and
@@ -243,143 +228,9 @@ export function makeExplorer(D) {
   const groupNames = [...taxonomy.keys()].sort();
   const charts = [];
   charts.push({
-    id: "heat",
-    title: "How injuries change with age",
-    note: "Share of emergency department visits within each age group, or estimated visit counts.",
-    frames: yearOptions,
-    frameLabel: "Year",
-    defaults: { metric: "share", inspect: defaults[0], age: 7 },
-    filters: [
-      filters.metric(),
-      filters.product(),
-      select("age", "Inspect age group", items(D.ages).slice(1)),
-    ],
-    extraMark: "age",
-    draw(w, s) {
-      const ageGroups = D.ages.slice(1);
-      const left = w < 490 ? 112 : 210;
-      const cell = Math.max(1, (w - left - 2) / ageGroups.length);
-      const titleH = 24;
-      const header = titleH + (cell < 43 ? 44 : 27);
-      // Full product names wrap in the label column; each row grows to fit its lines (at most 4).
-      const lineH = 15,
-        perLine = Math.floor((left - 12) / 6.4);
-      const wrapped = s.products.map((p) => wrap(conciseName[p], perLine, 3));
-      const rowH = wrapped.map((lines) =>
-        Math.max(34, lines.length * lineH + 12),
-      );
-      const rowY = rowH.map(
-        (_, i) => header + rowH.slice(0, i).reduce((a, b) => a + b, 0),
-      );
-      const h = header + 2 + rowH.reduce((a, b) => a + b, 0);
-      // Colour scale tops out at the largest value among the products shown, over every year and age,
-      // so small shares still read and the scale holds steady while the years play.
-      const value0 = (y, a, p) => {
-        const r = D.series[y][a][p];
-        return adequate(r)
-          ? s.metric === "share"
-            ? percent(r[1], D.totals[y][a])
-            : r[1]
-          : 0;
-      };
-      let peak = 0;
-      for (let y = 0; y < D.series.length; y++)
-        for (let a = 1; a < D.ages.length; a++)
-          for (const p of s.products) peak = Math.max(peak, value0(y, a, p));
-      const max = Math.max(peak, s.metric === "share" ? 0.5 : 1000);
-      const records = D.series[s.frame];
-      const value = (r, a) =>
-        s.metric === "share" ? percent(r[1], D.totals[s.frame][a]) : r[1];
-      const full = (r, a) =>
-        s.metric === "share" ? pct(value(r, a)) : num(r[1]);
-      const display = (r, a) => show(r, () => full(r, a));
-      const stacked = cell < 43;
-      let marks =
-        label(
-          left + 1,
-          14,
-          "Age group (years) →",
-          "start",
-          "axis-label text-small",
-        ) + label(0, header - 9, "Product ↓", "start", "axis-label text-small");
-      marks += ageGroups
-        .map((a, i) => {
-          const x = left + cell * (i + 0.5);
-          const [start, end] = a.split("–");
-          return stacked && end
-            ? label(x, titleH + 16, start + "–", "middle", "text-small") +
-                label(x, titleH + 33, end, "middle", "text-small")
-            : label(x, titleH + (stacked ? 25 : 18), a, "middle", "text-small");
-        })
-        .join("");
-      const rows = s.products.map((p, i) => {
-        const y = rowY[i],
-          boxH = rowH[i] - 4,
-          lines = wrapped[i];
-        const first = y + boxH / 2 - ((lines.length - 1) * lineH) / 2 + 4;
-        marks += `<text x="0" y="${first}" class="text-small" ${tooltip(`${D.products[p]} (${codeLabel(p)})`)}>${lines
-          .map((t, k) => `<tspan x="0" dy="${k ? lineH : 0}">${esc(t)}</tspan>`)
-          .join("")}</text>`;
-        const values = ageGroups.map((_, j) => {
-          const a = j + 1,
-            r = records[a][p],
-            x = left + cell * j;
-          const level = adequate(r)
-            ? Math.min(100, (100 * value(r, a)) / max)
-            : 0;
-          const selected = s.inspect === p && s.age === a;
-          const text = adequate(r)
-            ? s.metric === "share"
-              ? pct(value(r, a))
-              : compact.format(r[1])
-            : "–";
-          const tip = `${D.products[p]}, ages ${D.ages[a]}, ${years[s.frame]} · ${display(r, a)}`;
-          const fill = `color-mix(in srgb, var(--viz-series-1, var(--primary)) ${level}%, var(--heat-low, var(--muted)))`;
-          marks += `<g data-mark="inspect:${p}:${a}" class="cursor-interaction" ${tooltip(tip)}><rect x="${x + 1}" y="${y}" width="${Math.max(1, cell - 2)}" height="${boxH}" rx="2" fill="${fill}" ${selected ? 'stroke="var(--foreground)" stroke-width="1.5"' : ""}/>`;
-          if (cell >= 56 || !adequate(r)) {
-            const ink =
-              level >= 53 ? "light-dark(#fff, #191b1a)" : "var(--foreground)"; // light text on dark cells
-            marks += label(
-              x + cell / 2,
-              y + boxH / 2 + 4,
-              text,
-              "middle",
-              "text-small",
-              `style="fill:${ink};pointer-events:none"`,
-            );
-          }
-          marks += "</g>";
-          return display(r, a);
-        });
-        return [D.products[p], ...values];
-      });
-      const r = records[s.age][s.inspect];
-      const detail = s.products.includes(s.inspect)
-        ? `${D.products[s.inspect]} · ages ${D.ages[s.age]} · ${years[s.frame]} · ${adequate(r) ? `${num(r[1])} estimated visits (${pct(percent(r[1], D.totals[s.frame][s.age]))} of age-group visits)` : display(r, s.age)}`
-        : "Choose a visible product to inspect a cell.";
-      return {
-        plot: svg(
-          w,
-          h,
-          `Heatmap, ${years[s.frame]}, ${s.metric === "share" ? "share of visits" : "estimated visits"} by age and product. The data table lists every cell.`,
-          marks,
-        ),
-        legend: `<div class="scale text-small"><span>0</span><span class="ramp" aria-hidden="true"></span><span>${s.metric === "share" ? pct(max) : compact.format(max) + " visits"}</span><span>· – Unavailable</span></div>`,
-        detail,
-        table: () =>
-          table(
-            ["Product", ...ageGroups],
-            rows,
-            `Age and product, ${years[s.frame]}`,
-          ),
-      };
-    },
-  });
-
-  charts.push({
     id: "flow",
     title: "From product to injury",
-    note: "Band width shows five years of estimated visits by primary body region and diagnosis. Click a product’s stream to follow it to its diagnoses, then click one diagnosis to isolate it. Routes below the display thresholds are omitted.",
+    note: "Wider bands represent more estimated ER visits. Follow each band from the product to the primary body region and diagnosis recorded in the ER.",
     frames: periods,
     frameLabel: "Period",
     defaults: { age: 0, focus: -1, body: -1, diagnosis: -1 },
@@ -393,13 +244,16 @@ export function makeExplorer(D) {
       ]),
     ],
     draw(w, s, inspected, fit = Infinity) {
+      const guided = Boolean(s.storyRoutes);
       const routes = (frame) =>
         D.paths[frame][s.age].filter(
           ([p, b, d]) =>
             s.products.includes(p) &&
-            (s.focus === -1 || s.focus === p) &&
-            (s.body === -1 || s.body === b) &&
-            (s.diagnosis === -1 || s.diagnosis === d),
+            (guided
+              ? s.storyRoutes.some(([product, body, diagnosis]) => p === product && b === body && d === diagnosis)
+              : (s.focus === -1 || s.focus === p) &&
+                (s.body === -1 || s.body === b) &&
+                (s.diagnosis === -1 || s.diagnosis === d)),
         );
       const shown = routes(s.frame);
       const bandGroups = [new Map(), new Map()];
@@ -441,10 +295,10 @@ export function makeExplorer(D) {
           detail: "No routes meet the display thresholds for this selection.",
         };
       const top = 38,
-        preferredGap = 21,
+        preferredGap = guided ? 36 : 21,
         nodeW = 8,
         thinnest = 5,
-        tallest = 1600;
+        tallest = guided ? 318 : 1600;
       const widest = Math.max(...totals.map((m) => m.size));
       // Height needed so the smallest node in a period is at least `thinnest` px tall.
       const needed = (frame) => {
@@ -503,10 +357,13 @@ export function makeExplorer(D) {
           "Other",
         ],
       ];
-      const layout = totals.map((map) => {
+      const diagnosisOrder = s.storyRoutes?.map(([, , diagnosis]) => diagnosis);
+      const layout = totals.map((map, column) => {
         let y = top + ((widest - map.size) * gap) / 2;
         const nodes = new Map();
-        for (const [i, n] of [...map].sort((a, b) => a[0] - b[0])) {
+        // Keep the story's diagnoses in the order of their body regions so the two bands do not cross.
+        const order = column === 2 && guided ? i => diagnosisOrder.indexOf(i) : i => i;
+        for (const [i, n] of [...map].sort(([a], [b]) => order(a) - order(b))) {
           nodes.set(i, { y, n, in: 0, out: 0 });
           y += n * scale + gap;
         }
@@ -514,7 +371,9 @@ export function makeExplorer(D) {
       });
       let ribbons = "",
         marks = "",
-        description = `${num(overall)} estimated product–visit associations shown · ${D.ages[s.age]}`;
+        description = guided
+          ? `Selected floor-associated routes · Ages ${D.ages[s.age]} · ${periods[s.frame]}`
+          : `${num(overall)} estimated product–visit associations shown · ${D.ages[s.age]}`;
       // Two-step drill-down. Click a product → body stream ("0-p-b") to light that pair's routes on the right;
       // then click one of those ("r-p-b-d") to isolate a single product → body → diagnosis route.
       const [kind, ...ids] = (inspected || "").split("-");
@@ -553,8 +412,9 @@ export function makeExplorer(D) {
                 : 0.14
               : inspected
                 ? 0.2
-                : 0.32;
-          ribbons += `<path d="M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}" fill="none" stroke="${i ? "var(--viz-series-2, var(--primary))" : color(a)}" stroke-width="${thick}" opacity="${opacity}" class="cursor-interaction" data-mark="link:${mark}" ${i && pair ? "" : tooltip(text)}/>`;
+                : guided ? 0.66 : 0.32;
+          const bandColor = guided ? color(s.storyRoutes[0][0]) : i ? "var(--viz-series-2, var(--primary))" : color(a);
+          ribbons += `<path d="M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}" fill="none" stroke="${bandColor}" stroke-width="${thick}" opacity="${opacity}" class="cursor-interaction" data-mark="link:${mark}" ${i && pair ? "" : tooltip(text)}/>`;
         }
       });
       if (pair) {
@@ -569,7 +429,9 @@ export function makeExplorer(D) {
             thick = v * scale;
           const chosen = route === d;
           const text = `${D.products[p]} → ${D.body[b]} → ${D.diagnosis[d]} · ${num(v)} estimated visits`;
-          if (chosen) description = text;
+          if (chosen) description = guided
+            ? `${shortProduct(p, 24)} → ${D.body[b]} → ${D.diagnosis[d]} · ${num(v)} estimated visits`
+            : text;
           ribbons += `<path d="M${x1},${top1 + thick / 2} C${mid},${top1 + thick / 2} ${mid},${top2 + thick / 2} ${x2},${top2 + thick / 2}" fill="none" stroke="${color(p)}" stroke-width="${Math.max(1.5, thick)}" opacity="${route === null || chosen ? 0.9 : 0.16}" class="cursor-interaction" data-mark="link:r-${p}-${b}-${d}" ${tooltip(text)}/>`;
         }
         if (route === null)
@@ -639,32 +501,16 @@ export function makeExplorer(D) {
     note: "Each dot is one product. Compare the number of visits with the share ending in admission or transfer to another hospital.",
     frames: yearOptions,
     frameLabel: "Year",
-    defaults: { age: 0, scale: "log", inspect: defaults[0] },
-    filters: [
-      filters.age(),
-      select("scale", "Visits axis", [
-        ["log", "Log scale"],
-        ["linear", "Linear scale"],
-      ]),
-      filters.product(),
-    ],
+    defaults: { age: 0, inspect: defaults[0] },
+    filters: [filters.age()],
     draw(w, s) {
       const h = 313,
         bottom = h - 44,
         left = 47,
         right = 35;
-      const x = (
-        s.scale === "log"
-          ? scaleLog().domain([1000, countMax])
-          : scaleLinear().domain([0, countMax])
-      ).range([left, w - right]);
+      const x = scaleLinear([0, countMax], [left, w - right]);
       const y = scaleLinear([0, outcomeMax], [bottom, 25]);
-      const xt =
-        s.scale === "log"
-          ? w < 390
-            ? [1000, 100000, 1000000]
-            : [1000, 10000, 100000, 1000000]
-          : [0, countMax / 4, countMax / 2, (countMax * 3) / 4, countMax];
+      const xt = [0, countMax / 4, countMax / 2, (countMax * 3) / 4, countMax];
       const yt = Array.from({ length: 5 }, (_, i) => [
         (i * outcomeMax) / 4,
         `${(i * outcomeMax) / 4}%`,
@@ -680,7 +526,7 @@ export function makeExplorer(D) {
         y,
         left,
         bottom,
-        s.scale === "log" ? "Estimated visits (log scale)" : "Estimated visits",
+        "Estimated visits",
         "Share admitted or transferred",
       );
       const plotted = entries.filter(([, r]) => valid(r));

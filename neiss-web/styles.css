@@ -13,11 +13,8 @@ html.lenis, html.lenis body { height: auto; }
   --ink: light-dark(#191b1a, #f1eee5);
   --muted-ink: light-dark(#5a605c, #a9ada5);
   --line: light-dark(rgb(25 27 26 / .18), rgb(241 238 229 / .16));
-  /* Highlight scale: #fde0dd (soft) · #fa9fb5 (mid) · #c51b8a (strong). */
-  --highlight-soft: #fde0dd;
   --accent: #fa9fb5;
   --accent-ink: light-dark(#c51b8a, #fa9fb5);
-  --heat-low: light-dark(#fde0dd, #2e2228);
   --ease-out: cubic-bezier(.16, 1, .3, 1);
   --serif: Newsreader, Georgia, serif;
   --gutter: clamp(20px, 4vw, 48px);
@@ -158,6 +155,8 @@ em { font-style: normal; color: var(--accent-ink); }
 /* Scrollytelling: each paragraph sets the view of the pinned chart beside it. */
 .scrolly-steps p, .scrolly-steps h2 { max-width: var(--column); margin: 0 auto; font-size: 1.08rem; line-height: 1.75; }
 .scrolly-steps h2 { width: 100%; font-family: var(--serif); font-weight: 500; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.05; letter-spacing: -.01em; }
+.chart-group > .picker + .scrolly { padding-top: clamp(28px, 5vw, 64px); }
+.flow-explore { display: none; }
 @media (min-width: 1100px) {
   .scrolly {
     display: grid; grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); gap: clamp(32px, 4vw, 64px);
@@ -181,6 +180,8 @@ em { font-style: normal; color: var(--accent-ink); }
 }
 @media (max-width: 1099px) {
   .scrolly-steps { display: grid; gap: 1.15em; padding: 0 var(--gutter); }
+  .is-guided > .toolbar-wrap { display: none; }
+  .is-guided > .flow-explore { display: block; justify-self: center; }
 }
 
 /* A prose beat comes into focus as it arrives and stays readable as it leaves. */
@@ -348,7 +349,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var
 
 .plot { min-width: 0; padding-top: 8px; }
 .plot > svg { display: block; overflow: visible; }
-.plot.is-long { max-height: 36rem; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .plot text { fill: currentColor; font-family: Manrope, sans-serif; }
 .plot .text-small { font-size: 12px; }
 .plot .axis-label { fill: var(--muted-ink); font-size: 12px; font-weight: 600; }
@@ -359,8 +359,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var
 .text-small { font-size: .875rem; }
 .text-muted { color: var(--muted-ink); }
 .detail { font-variant-numeric: tabular-nums; font-size: .95rem; overflow-wrap: anywhere; text-align: center; text-wrap: balance; min-height: 3em; }
-.scale { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-variant-numeric: tabular-nums; }
-.ramp { width: 96px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--heat-low), var(--viz-series-1)); }
 .series-label { white-space: nowrap; }
 .series-label svg { vertical-align: middle; }
 

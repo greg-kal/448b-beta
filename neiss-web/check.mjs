@@ -6,13 +6,12 @@ import {makeExplorer} from "./src/charts.js";
 
 const model = makeExplorer(JSON.parse(zlib.gunzipSync(Buffer.from(catalog, "base64"))));
 const width = 900;
+assert.deepEqual(model.charts.map(spec => spec.id).sort(), ["flow", "life", "scatter", "trend"]);
 for (const spec of model.charts) {
-  for (const scale of spec.id === "scatter" ? ["log", "linear"] : [undefined]) {
-    const state = {...spec.defaults, scale: scale ?? spec.defaults.scale, products: model.defaults, frame: spec.frames.length - 1};
-    const {plot} = spec.draw(width, state);
-    assert(plot.startsWith("<svg"), `${spec.id} drew no SVG`);
-    for (const [, cx] of plot.matchAll(/<circle cx="([-\d.]+)"/g)) assert(+cx >= 0 && +cx <= width, `${spec.id}/${scale} dot off-canvas at x=${cx}`);
-  }
+  const state = {...spec.defaults, products: model.defaults, frame: spec.frames.length - 1};
+  const {plot} = spec.draw(width, state);
+  assert(plot.startsWith("<svg"), `${spec.id} drew no SVG`);
+  for (const [, cx] of plot.matchAll(/<circle cx="([-\d.]+)"/g)) assert(+cx >= 0 && +cx <= width, `${spec.id} dot off-canvas at x=${cx}`);
 }
 // Flow height is fixed per filter set (no page jump while scrubbing) and grows with the selection.
 const flow = model.charts.find(c => c.id === "flow");
@@ -37,27 +36,32 @@ assert(!/data-mark="link:1-[^"]*" data-tooltip/.test(pairPlot), "unselected righ
 assert(/data-mark="link:r-[^"]*" data-tooltip/.test(pairPlot), "the selected product's right-side routes should keep hover boxes");
 assert(/data-mark="link:0-[^"]*" data-tooltip/.test(pairPlot), "left-side flow streams should keep hover boxes");
 assert(/data-mark="link:1-[^"]*" data-tooltip/.test(flow.draw(width, base).plot), "with nothing selected, right-side streams should have hover boxes");
-// Views use concise product names (no ellipsis cuts); full titles stay on hover.
-const heat = model.charts.find(c => c.id === "heat");
-const heatPlot = heat.draw(width, {...heat.defaults, products: model.defaults, frame: 19}).plot;
-assert(heatPlot.includes(">Stairs</tspan>") && !heatPlot.includes("…"), "heatmap rows should show concise names without ellipses");
+const floor = model.codes.indexOf(1807);
+const guided = {...base, age: 7, storyRoutes: [[floor, 0, 5], [floor, 1, 0]]};
+for (const w of [312, 900]) {
+  const {plot, table} = flow.draw(w, guided);
+  assert.equal([...plot.matchAll(/data-mark="link:0-/g)].length, 2, "guide should show only two routes from floors");
+  assert(plot.indexOf('data-mark="diagnosis:5"') < plot.indexOf('data-mark="diagnosis:0"'), "guided diagnoses should follow the body region order");
+  assert.match(table(), /876,067/);
+  assert.match(table(), /548,083/);
+  assert.match(flow.draw(w, guided, `r-${floor}-1-0`).detail, /Fracture · 548,083/);
+}
 assert.equal(model.all.length, 616, `picker should list the 616 items with publishable estimates, got ${model.all.length}`);
 
 // Check the editorial scatter labels with the default selection and with both contrasts added.
 const scatter = model.charts.find(c => c.id === "scatter");
+assert.deepEqual(scatter.filters.map(filter => filter.key), ["age"]);
 const contrasts = [464, 1205].map(code => model.codes.indexOf(code));
 for (const w of [360, 900]) {
-  for (const scale of ["log", "linear"]) {
-    for (const products of [model.defaults, [...model.defaults, ...contrasts], model.all]) {
-      const {plot} = scatter.draw(w, {...scatter.defaults, scale, products, frame: 19});
-      const labels = [...plot.matchAll(/<text x="([\d.]+)" y="([\d.]+)" [^>]*class="[^"]*scatter-label"[^>]*>([^<]+)<\/text>/g)];
-      assert.deepEqual(labels.map(label => label[3]).sort(),
-        products === model.defaults ? ["Floors", "Recliners", "Toilets"] : ["Basketball", "Floors", "Knives", "Recliners", "Toilets"],
-        `unexpected scatter labels at ${w}px on the ${scale} scale`);
-      for (const [, x, y, name] of labels) {
-        assert(+x >= 47 && +x + 8 * name.length <= w - 35 && +y - 12 >= 25 && +y <= 269,
-          `${name} label off-plot at ${w}px on the ${scale} scale`);
-      }
+  for (const products of [model.defaults, [...model.defaults, ...contrasts], model.all]) {
+    const {plot} = scatter.draw(w, {...scatter.defaults, products, frame: 19});
+    const labels = [...plot.matchAll(/<text x="([\d.]+)" y="([\d.]+)" [^>]*class="[^"]*scatter-label"[^>]*>([^<]+)<\/text>/g)];
+    assert.deepEqual(labels.map(label => label[3]).sort(),
+      products === model.defaults ? ["Floors", "Recliners", "Toilets"] : ["Basketball", "Floors", "Knives", "Recliners", "Toilets"],
+      `unexpected scatter labels at ${w}px`);
+    for (const [, x, y, name] of labels) {
+      assert(+x >= 47 && +x + 8 * name.length <= w - 35 && +y - 12 >= 25 && +y <= 269,
+        `${name} label off-plot at ${w}px`);
     }
   }
 }
