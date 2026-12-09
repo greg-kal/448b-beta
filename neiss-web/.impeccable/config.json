@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "neiss-web/index.html"
+        ],
+        "createdAt": "2026-12-01T07:09:20.179Z",
+        "reason": "agent decision: only the two-line display title (line-height .98) and serif chart headings (1.0) are under 1.3; body text is 1.55–1.75"
+      }
+    ]
+  }
+}

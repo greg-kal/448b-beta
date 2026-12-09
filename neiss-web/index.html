@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#eef1ee">
+    <meta name="theme-color" content="#171b1a" media="(prefers-color-scheme: dark)">
+    <title>Injuries from Consumer Objects · NEISS 2006–2025</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script defer src="./assets/app.js"></script>
+  </head>
+  <body>
+    <main id="app">
+      <header class="hero">
+        <h1 class="hero-title">
+          <span class="line"><span>Injuries from</span></span>
+          <span class="line"><span>consumer objects</span></span>
+        </h1>
+        <p class="hero-dek">FooBar subtitle here blah blah</p>
+        <a class="hero-cue" href="#story">Read the story</a>
+      </header>
+
+      <p id="loading" class="loading" role="status">Loading injury data…</p>
+
+      <div id="explorer" hidden>
+        <article class="story" id="story">
+          <div class="segment">
+          <p class="lede">Each year, the United States' Consumer Product Safety Commission (CPSC) studies how emergency department (ED) visits relate to consumer products. CPSC takes data from EDs, weighs it against other statistical data from across separate governmental commissions, and produces national estimates of product-related injuries across the United States.</p>
+          <p>The National Electronic Injury Surveillance System (NEISS) is run by the Consumer Product Safety Commission. CPSC describes it as “approximately 100 hospitals selected as a probability sample of all 5,000+ U.S. hospitals with emergency departments,” grouped into “five strata, four representing hospital emergency departments of differing sizes” and “a fifth representing emergency departments from children’s hospitals.” In the database, those strata appear as S, M, L, V (very large) and C (children’s).</p>
+          <p>From 100 EDs between 2006 and 2025, NEISS tracks 833 distinct product codes.</p>
+          <p>NEISS ingests much more than a raw count of ED visits for a product. It also tracks patient age, injured body parts and diagnoses. The public NEISS datasets run from 2006 to 2025.</p>
+            <aside class="caveat" aria-labelledby="caveat-title">
+              <h2 id="caveat-title">A note on counting products</h2>
+              <p>NEISS has no fixed product list; instead, the product list expands, contracts, and permutes as products age. In 2025, a document from CPSC lists every code used since 1972, and roughly half are now retired. A code also appears in a year’s file only if a sampled ED visit cited it as associated with an ED visit.</p>
+              <p>Across the 2006–2025 files, 833 distinct product codes appear in the three product fields; any single year has between 759 and 780. In the final year of available NEISS data, 773 distinct codes appear.</p>
+            </aside>
+          </div>
+          <section class="explainer" aria-labelledby="explainer-title">
+            <div class="segment">
+            <h2 id="explainer-title">What is the NEISS dataset?</h2>
+            <p>Before reading any chart on this page, it helps to know what kind of thing NEISS is.</p>
+            <p>What NEISS is NOT: (1) a list of every injury in the country; (2) a ranking of dangerous products; (3) a deterministic account of product-related incidents requiring medical intervention. What NEISS IS: a weighted sample of emergency department visits in which a product was mentioned.</p>
+
+            <h3>How NEISS is structured</h3>
+            <p>Each record is a single ED visit, coded by a hospital coordinator using the medical record of the patient. Here is the first record in the 2025 file, as it is stored:</p>
+            <figure class="record">
+              <div class="record-scroll" data-lenis-prevent>
+                <table class="record-table">
+                  <caption class="sr-only">First record in the 2025 NEISS file, one column per field</caption>
+                  <thead><tr><th scope="col">Treatment date</th><th scope="col">Age</th><th scope="col">Sex</th><th scope="col">Body part</th><th scope="col">Diagnosis</th><th scope="col">Disposition</th><th scope="col">Product 1</th><th scope="col">Product 2</th><th scope="col">Stratum</th><th scope="col">Hospital</th><th scope="col">Weight</th></tr></thead>
+                  <tbody><tr><td>2025-01-01</td><td>47</td><td>female</td><td>36 lower leg</td><td>59 laceration</td><td>1 treated and released</td><td>4076 beds</td><td>1807 floors</td><td>M</td><td>200</td><td>46.4246</td></tr></tbody>
+                </table>
+              </div>
+              <blockquote>“47YOF C/O RIGHT LEG LACERATION. WAS GETTING INTO BED THIS EVENING AND TRIPPED HITTING HER LEFT LEG CONDITIONER THAT WAS ON THE FLOOR…”</blockquote>
+              <figcaption>The narrative is the coordinator’s shorthand (47-year-old female, complains of). CPSC has raised its length limit from 142 to 400 characters.</figcaption>
+            </figure>
+            <p>Patient names and hospital names are not in the data. A record lists up to two body part and diagnosis pairs, the disposition (released, admitted, transferred, held for observation, left without being seen, or died), where the injury happened, and up to three products associated with the patient's visit. The third product field, along with alcohol and drug involvement, was added for visits from January 1, 2019.</p>
+            </div>
+
+            <div class="segment">
+            <p><strong>!!!GK NOTE: THIS PART NEEDS WORK FOR CLARITY!!!</strong></p>
+            <h3>From rows to national estimates</h3>
+            <p>The weight field in NEISS is key to understanding the project of the dataset. It says how many U.S. emergency department visits that one row stands for. The record above, at 46.42, represents about 46 visits nationwide. Weights differ by stratum and year. In 2025 the average case from a small hospital carried a weight of about 106, one from a very large hospital about 26, and one from a children’s hospital about 7.</p>
+            <p>The 2025 file contains 410,201 discrete visits. Their weights add up to about <strong>16.5 million estimated visits</strong> nationwide. Every number on this page is a sum of weights like that; such numbers are not row counts. Trampoline injuries among ages 5–12 in 2025, for example, rest on 2,273 actual records from visits recorded by CPSC that estimate 64,318 visits nationwide.</p>
+
+            <h3>What NEISS cannot see</h3>
+            <p>Only emergency department visits are sampled. Injuries treated at urgent care, a doctor’s office or at home are missing, and so are deaths where the person never reached an ED. Since 2000, CPSC and the CDC have collected all injuries through the NEISS All Injury Program, but, in CPSC’s words, the public data “does not include all injury records collected for the Centers for Disease Control and Prevention.” These files are the product-related subset.</p>
+
+            <details class="more-neiss">
+              <summary>More about NEISS</summary>
+              <div class="more-neiss-body">
+                <h3>“Associated with,” not “caused by”</h3>
+                <p>CPSC is careful about wording: NEISS records “injuries associated with (but not necessarily caused by) specific consumer products.” Floors top almost every chart because people fall onto them, not because flooring is defective. Beds, stairs and chairs rank high for the same reason. A product’s count says how often it was part of the story, not whether it was to blame.</p>
+                <p>Because one visit can name up to three products, counts overlap. The visit above is counted under both beds and floors, so adding product totals together double counts.</p>
+                <h3>A system that keeps changing</h3>
+                <p>Codes are added, retired, merged and split; the hospital panel shifts; new fields arrive, as they did in 2019. CPSC’s own advice is to consider those changes before comparing years. The trend chart below marks the 2019 change for that reason.</p>
+                <h3>How to read the numbers here</h3>
+                <p>Small estimates are unreliable. This site withholds any estimate based on fewer than 20 sample cases or 1,200 weighted visits and shows it as “Unavailable,” which means too little data, not zero injuries. Sampling error is real but not drawn; treat close values as ties.</p>
+              </div>
+            </details>
+            </div>
+          </section>
+
+          <div class="segment">
+          <p>NEISS has stories buried in millions of data points. With such vast data, and having read through supporting documentation regarding NEISS and CPSC, I landed on attempting to answer a few narrow questions:</p>
+          <ol class="questions">
+            <li>How do age and product-related injury correlate?</li>
+            <li>Over the twenty years of data, how does a product’s association with a given age change?</li>
+            <li>Which body parts and diagnoses are most often associated with different products?</li>
+          </ol>
+          <p>Ages in NEISS range from 1 month to 109 years in 2025, and there are 20 years of usable data. <span class="preset-story" data-preset-story aria-live="polite">To answer the first question, I randomly chose a single product category, sports, and decided on the U.S.'s fourth most popular sport: soccer. NEISS codes soccer-associated products under <i>Soccer (activity, apparel or equipment)</i>, product code 1267. From ages 0–4 to 13–17 associated visits rise from 2,232 to 100,060 in 2025. At 18–34 the trend reverses, falling to 58,566 estimated visits, which has not yet been checked for consistency across the dataset.</span></p>
+          <template data-story="Around the house">From the Around the house set, I chose a single product: floors. NEISS codes floor-associated products under <i>Floors or flooring materials</i>, product code 1807. From ages 0–4 to 13–17 a trend emerges: estimated floor-associated visits fall from 300,827 to 58,998 in 2025. At 18–34 the trend reverses, rising to 194,442 estimated visits and climbing to 1,241,569 at 75+, the peak age group in all 20 years of the dataset.</template>
+          <template data-story="Team sports">From the Team sports set, I chose a single product: football. NEISS codes football-associated products under <i>Football (activity, apparel or equipment)</i>, product code 1211. From ages 5–12 to 13–17 a trend emerges: estimated football-associated visits rise from 97,062 to 161,923 in 2025. At 18–34 the trend reverses, falling to 41,497 estimated visits; 13–17 is the peak age group in all 20 years of the dataset.</template>
+          <template data-story="Wheels & motors">From the Wheels &amp; motors set, I chose a single product: all-terrain vehicles. NEISS codes ATV-associated products under <i>All-terrain vehicles (four wheels, excluding dune buggies; exclusively off-road)</i>, product code 3286. From ages 0–4 to 18–34 a trend emerges: estimated ATV-associated visits rise from 1,318 to 16,029 in 2025. At 35–54 the trend reverses, falling to 9,009 estimated visits; 18–34 is the peak age group in all 20 years of the dataset.</template>
+          <template data-story="Kids at play">From the Kids at play set, I chose a single product: swings. NEISS codes swing-associated products under <i>Swings or swing sets (excluding portable baby swings)</i>, product code 3246. From ages 0–4 to 5–12 a trend emerges: estimated swing-associated visits rise from 11,131 to 29,373 in 2025. At 13–17 the trend reverses, falling to 3,181 estimated visits; 5–12 is the peak age group in all 20 years of the dataset.</template>
+          <template data-story="Kitchen & sharp">From the Kitchen &amp; sharp set, I chose a single product: drinking glasses. NEISS codes glassware-associated products under <i>Drinking glasses, cups, and mugs</i>, product code 478. From ages 13–17 to 18–34 a trend emerges: estimated glassware-associated visits rise from 3,991 to 20,802 in 2025. At 35–54 the trend reverses, falling to 15,599 estimated visits; 18–34 is the peak age group in all 20 years of the dataset.</template>
+          <p>Similar trends exist for many products, with a few standouts. In 2025, trampolines peak at 64,318 estimated visits among ages 5–12; estimates for ages 55 and older are unavailable in this aggregate, which does not mean zero injuries. Knives remain substantial at both ends of the time series, with approximately 371,000 estimated visits in 2006 and 361,000 in 2025.</p>
+          </div>
+        </article>
+
+        <section class="picker" id="items-bar" aria-label="Items shown in every chart">
+          <div class="picker-bar">
+            <div class="presets" role="group" aria-label="Item presets" data-presets></div>
+            <details class="item-picker" id="items">
+              <summary><span>Edit items</span> <span data-item-count></span></summary>
+              <div class="options" data-lenis-prevent>
+                <div class="chosen" data-chosen role="group" aria-label="Selected items"></div>
+                <div class="controls">
+                  <label class="field field-search"><span>Find an item</span><input type="search" data-item-search placeholder="Name or NEISS code"></label>
+                  <button type="button" class="text-button" data-selection="selected" aria-pressed="false">Selected only</button>
+                  <button type="button" class="text-button" data-selection="clear">Clear</button>
+                </div>
+                <div class="item-columns">
+                  <div><h2>Group</h2><div class="item-list" data-lenis-prevent data-groups role="group" aria-label="Groups"></div></div>
+                  <div><h2>Subgroup</h2><div class="item-list" data-lenis-prevent data-subgroups role="group" aria-label="Subgroups"></div></div>
+                  <div><h2>Items</h2><div class="item-list" data-lenis-prevent data-items role="group" aria-label="Product choices"></div></div>
+                </div>
+              </div>
+            </details>
+          </div>
+          <p class="selection-status" data-selection-status role="status"></p>
+        </section>
+
+        <div id="charts"></div>
+
+        <article class="story story-inline" id="life-copy">
+          <p>At early age, sofa- and couch-related incidents are frequent. They account for 5.97% of visits at 0–4, 87,721 estimated visits, then fall to 0.43% by 13–17 and climb only slowly after that, to 1.43% at 75+.</p>
+          <p>Ladders barely show during childhood in NEISS, under 0.2% of visits through 13–17. This vaults in the 18–34 age group, peaking at 2.02% for 35–54, holds at 1.95% for 55–74, then drops to 0.63% at 75+.</p>
+          <p>Rugs and carpets are parabolic: 2.11% of visits at 0–4, a low of 0.16% at 13–17, then a steady climb to 2.81% at 75+, 83,095 estimated visits.</p>
+          <p>Side by side, the three lines show how much the risk from an everyday object depends on age.</p>
+          <template data-life="Around the house"><p>Floors dominate both ends of life. They account for 20.48% of all visits at 0–4, fall to 4.40% at 13–17, then rise at every step after, reaching 42.00% at 75+, 1,241,569 estimated visits.</p><p>Tables trace a similar path: 6.56% of visits at 0–4, a low of 0.63% at 13–17, and back up to 3.17% at 75+.</p><p>Toilets only climb. Their share stays under 0.35% through 13–17, then rises with every age group after 5–12, to 3.73% of visits at 75+, 110,315 estimated visits.</p><p>Side by side, the three lines show how much the risk from an everyday object depends on age.</p></template>
+          <template data-life="Team sports"><p>Football is a teenage injury. It accounts for 12.07% of visits at 13–17, 161,923 estimated visits, up from 5.56% at 5–12, then collapses to 1.49% at 18–34 and 0.34% at 35–54.</p><p>Baseball peaks a little earlier, and lower: 1.83% of visits at 5–12 and 2.16% at 13–17, then 0.61% at 18–34 and 0.11% by 55–74.</p><p>Golf is diametric to baseball. Its share stays at or below 0.25% through 35–54, then more than doubles to 0.52% at 55–74, 18,009 estimated visits, before easing to 0.40% at 75+.</p><p>Side by side, the three lines show how much the risk from an everyday object depends on age.</p></template>
+          <template data-life="Wheels & motors"><p>Scooters of unspecified type are a childhood ride: 1.83% of visits at 5–12, 32,005 estimated visits, then never above 0.88% again, and 0.07% at 75+.</p><p>Powered scooters peak in adulthood: 1.04% at 5–12, rising to 2.20% at 18–34, 61,447 estimated visits, before tapering to 0.15% at 75+.</p><p>Bicycles stay flat. After a 4.54% peak at 5–12, their share holds between 2.59% and 3.33% from 13–17 to 55–74, then falls to 0.68% at 75+.</p></template>
+          <template data-life="Kids at play"><p>Perhaps logically, toy-related incidents peak during childhood: 2.13% of visits at 0–4, 31,361 estimated visits, then 0.68% at 5–12 and no more than 0.20% at any older age with an estimate.</p><p>Trampolines peak one age group later, at 3.69% of visits for 5–12, 64,318 estimated visits, then fall to 1.01% at 13–17 and 0.12% by 35–54.</p><p>Skateboards carry the curve into young adulthood: 0.50% at 5–12, 0.94% at 13–17 and a peak of 1.02% at 18–34, 28,451 estimated visits, before dropping to 0.35% at 35–54.</p></template>
+          <template data-life="Kitchen & sharp"><p>Counters and countertops hit the very young hardest: 1.23% of visits at 0–4, dipping to 0.16% at 13–17, then rising gently to 0.64% at 75+.</p><p>Knives are an adult hazard. Their share climbs from 0.28% at 0–4 to a peak of 5.06% at 18–34, 140,979 estimated visits, then falls to 0.42% at 75+.</p><p>Drinking glasses, cups and mugs peak twice: 0.94% at 0–4, a dip to 0.30% at 13–17, a second high of 0.75% at 18–34, then a slide to 0.23% at 75+.</p></template>
+        </article>
+        <article class="story story-inline" id="injury-copy">
+          <h2>Where the injury lands</h2>
+          <p>Emergency department reports in NEISS note which parts of the body were injured by the associated product.</p>
+          <p>Heads, counted using the primary body-part field in 2025, are reported injured more than any other body part, by a factor of 1.95 over the next most frequent, the lower trunk.</p>
+          <p>Some categories, sports in particular, exhibit a wider spread of injuries. Soccer activity, apparel or equipment reaches all six named body regions in the 2021–2025 flow data.</p>
+          <p>The link between knives and lacerations shows up clearly too: knives, not elsewhere classified, account for lacerations 26.44 times more than any other diagnosis in the 2025 primary-diagnosis field.</p>
+          <template data-scrolly="Around the house"><p>Among Around the house products, heads, counted using the primary body-part field in 2025, are reported injured more than any other body part, by a factor of 2.21 over the next most frequent, the lower trunk.</p><p>Stairs or steps reach all six named body regions in the 2021–2025 flow data.</p><p>The link between tables and lacerations shows up too: tables, not elsewhere classified, account for lacerations 1.35 times more than any other diagnosis in the 2025 primary-diagnosis field.</p></template>
+          <template data-scrolly="Team sports"><p>Among Team sports products, ankles, counted using the primary body-part field in 2025, are reported injured more than any other body part, by a factor of 1.07 over the next most frequent, the head.</p><p>Some categories, sports in particular, spread injuries widely. Football activity, apparel or equipment reaches all six named body regions in the 2021–2025 flow data.</p><p>The link between basketball and sprains shows up too: basketball activity, apparel or equipment accounts for sprains and strains 1.11 times more than any other diagnosis in the 2025 primary-diagnosis field.</p></template>
+          <template data-scrolly="Wheels & motors"><p>Among Wheels &amp; motors products, heads, counted using the primary body-part field in 2025, are reported injured more than any other body part, by a factor of 1.70 over the next most frequent, the face.</p><p>Some products in this set spread injuries widely. Skateboards reach all six named body regions in the 2021–2025 flow data.</p><p>The link between dirt bikes and fractures is stark: two-wheeled, powered, off-road vehicles account for fractures 1.91 times more than any other diagnosis in the 2025 primary-diagnosis field.</p></template>
+          <template data-scrolly="Kids at play"><p>Among Kids at play products, heads, counted using the primary body-part field in 2025, are reported injured more than any other body part, by a factor of 1.76 over the next most frequent, the face.</p><p>Some products in this set spread injuries widely. Trampolines reach all six named body regions in the 2021–2025 flow data.</p><p>Monkey bars clearly link to fractures: monkey bars, playground gyms or other playground climbing apparatus account for fractures 3.50 times more than any other diagnosis in the 2025 primary-diagnosis field.</p></template>
+          <template data-scrolly="Kitchen & sharp"><p>Among Kitchen &amp; sharp products, fingers, counted using the primary body-part field in 2025, are reported injured more than any other body part, by a factor of 2.73 over the next most frequent, the hand.</p><p>Some products in this set spread injuries widely. Refrigerators reach all six named body regions in the 2021–2025 flow data.</p><p>Drinking glasses, cups, and mugs account for lacerations 3.90 times more than any other diagnosis in the 2025 primary-diagnosis field.</p></template>
+        </article>
+
+        <footer class="colophon">
+          <p>Source: U.S. Consumer Product Safety Commission, NEISS annual files, 2006–2025. A visit can appear under more than one product. Estimates with fewer than 20 sample cases or 1,200 estimated visits are withheld. Sampling uncertainty is not shown.</p>
+          <a href="#app">Back to top</a>
+        </footer>
+      </div>
+    </main>
+    <div class="chart-tooltip" id="chart-tooltip" role="tooltip" hidden></div>
+    <noscript>This visualization requires JavaScript.</noscript>
+  </body>
+</html>

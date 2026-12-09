@@ -1,0 +1,610 @@
+import {select, easeCubicOut} from "d3";
+import encodedCatalog from "./catalog.js";
+import {makeExplorer} from "./charts.js";
+import Lenis from "lenis";
+
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// ponytail: Lenis only smooths wheel input; nested scrollers opt out with data-lenis-prevent.
+if (!reduceMotion) new Lenis({autoRaf: true, anchors: true, duration: 1.1});
+
+const presets = [
+  ["Story picks", [1807,1842,4076,4074,5040,1205,1211,1267,464]],
+  ["Around the house", [1807,1842,4076,4074,611,4057,1893,679,649,1884]],
+  ["Team sports", [1205,1211,1267,5041,1266,5034,1270,1212]],
+  ["Wheels & motors", [5040,5045,5022,5024,1333,5036,3286]],
+  ["Kids at play", [1233,1244,3246,1395,1333,5040]],
+  ["Kitchen & sharp", [464,836,478,474,276,1864]],
+];
+
+const storageKey = "neiss-web-selected-codes";
+
+function savedCodes() {
+  try {
+    const value = JSON.parse(localStorage.getItem(storageKey));
+    return Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+async function startExplorer() {
+  const bytes = Uint8Array.from(atob(encodedCatalog), char => char.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const model = makeExplorer(await new Response(stream).json());
+  const saved = savedCodes();
+  let selected = new Set(saved ? model.all.filter(p => saved.includes(model.codes[p])) : model.defaults);
+  const explorer = select("#explorer").property("hidden", false);
+  const updates = model.charts.map(spec => mountChart(explorer.select("#charts"), spec, model));
+  const setLifePreset = mountLifeStory(model);
+  const setScrollyPreset = mountFlowStory(model);
+  // Two item bars share one selection: the first pins over views 1–2, a synced copy over views 3–4.
+  const bars = groupCharts();
+  function updateProducts() {
+    const products = [...selected];
+    explorer.selectAll("[data-item-count]").text(`(${products.length})`);
+    explorer.selectAll("[data-selection-status]").text(`${products.length} of ${model.all.length} items selected across all four views.`);
+    updates.forEach(update => update(products));
+  }
+  const presetSets = presets.map(([name, codes]) => [name, codes.map(code => model.codes.indexOf(code)).filter(p => p >= 0)]);
+  const presetButtons = explorer.selectAll("[data-presets]").selectAll("button.preset").data(presetSets).join("button")
+    .attr("type","button").attr("class","preset").text(([name]) => name)
+    .on("click", (_, [, products]) => setSelected(new Set(products)));
+  // "Custom" opens that bar's item picker; it reads as chosen whenever the selection matches no preset.
+  const customButtons = explorer.selectAll("[data-presets]").append("button")
+    .attr("type","button").attr("class","preset preset-custom").text("Custom")
+    .on("click", function () {
+      const picker = this.closest(".picker").querySelector(".item-picker");
+      picker.open = !picker.open;
+    });
+  const syncPresets = () => {
+    let matched = false;
+    presetButtons.attr("aria-pressed", ([, products]) => {
+      const on = products.length === selected.size && products.every(p => selected.has(p));
+      matched ||= on;
+      return on;
+    });
+    customButtons.attr("aria-pressed", !matched && selected.size > 0);
+    // The age story swaps to the active preset's story; Story picks and custom selections keep the soccer story.
+    const active = presetSets.find(([, products]) => products.length === selected.size && products.every(p => selected.has(p)))?.[0];
+    setScrollyPreset(active);
+    setLifePreset(active);
+    const story = document.querySelector("[data-preset-story]");
+    const html = document.querySelector(`template[data-story="${active}"]`)?.innerHTML ?? defaultStory;
+    if (story.innerHTML !== html) {
+      story.classList.add("is-swapping");
+      setTimeout(() => { story.innerHTML = html; story.classList.remove("is-swapping"); }, reduceMotion ? 0 : 180);
+    }
+  };
+  const defaultStory = document.querySelector("[data-preset-story]").innerHTML;
+  const refreshers = bars.map(bar => mountPicker(select(bar.querySelector(".item-picker")), model, () => selected, setSelected));
+  function setSelected(next) {
+    selected = next;
+    updateProducts();
+    syncPresets();
+    refreshers.forEach(refresh => refresh());
+    try {
+      localStorage.setItem(storageKey, JSON.stringify([...selected].map(p => model.codes[p])));
+    } catch {
+      // The page remains usable when local file storage is disabled.
+    }
+  }
+  updateProducts();
+  syncPresets();
+  select("#loading").property("hidden", true);
+  mountTooltip(explorer);
+}
+
+// Views 1–2 and 3–4 each get their own group, headed by an item bar, so each bar pins only over its views.
+function groupCharts() {
+  const charts = document.querySelector("#charts");
+  const first = document.querySelector("#items-bar");
+  const second = first.cloneNode(true);
+  second.id = "items-bar-2";
+  second.querySelector(".item-picker").id = "items-2";
+  const groupA = document.createElement("div");
+  const groupB = document.createElement("div");
+  groupA.className = groupB.className = "chart-group";
+  const scatter = charts.querySelector('[data-view="scatter"]');
+  const later = [scatter, ...charts.querySelectorAll('[data-view="trend"]')];
+  groupA.append(first, ...[...charts.children].filter(el => !later.includes(el)));
+  groupB.append(second, ...later);
+  charts.append(groupA, groupB);
+  return [first, second];
+}
+
+// A scroll story: the copy's paragraphs scroll past a pinned chart and each one sets the chart's view.
+// While the story is being read the chart's filters and playback are tucked away; once the last
+// paragraph has passed, the chart slides to the centre and its controls unfold. Scrolling back up
+// reverses both. On screens under 1100px the copy simply sits above an always-editable chart.
+function scrollStory({copy, chart, onStep, onDone = () => {}}) {
+  const scrolly = document.createElement("div");
+  const steps = document.createElement("div");
+  scrolly.className = "scrolly";
+  steps.className = "scrolly-steps";
+  chart.before(scrolly);
+  steps.append(...copy.children);
+  copy.remove();
+  scrolly.append(steps, chart);
+  const wide = matchMedia("(min-width: 1100px)");
+  const paragraphs = [...steps.querySelectorAll(":scope > p")];
+  const story = {paragraphs, steps, active: -1, done: null, wide};
+  const observer = new IntersectionObserver(entries => {
+    if (!wide.matches || story.done) return;
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      story.active = paragraphs.indexOf(entry.target);
+      paragraphs.forEach((p, i) => p.classList.toggle("is-active", i === story.active));
+      onStep(story.active);
+    }
+  }, {rootMargin: "-45% 0px -45% 0px"});
+  paragraphs.forEach(p => observer.observe(p));
+  function setDone(next) {
+    if (next === story.done) return;
+    story.done = next;
+    if (next) {
+      const gap = parseFloat(getComputedStyle(scrolly).columnGap) || 0;
+      const centre = steps.getBoundingClientRect().right + gap + chart.offsetWidth / 2;
+      chart.style.setProperty("--shift", `${innerWidth / 2 - centre}px`);
+      paragraphs.forEach(p => p.classList.remove("is-active"));
+    }
+    scrolly.classList.toggle("is-done", next);
+    onDone(next);
+  }
+  // The story ends after its last shown paragraph (a preset's version can be one paragraph shorter).
+  const check = () => setDone(!wide.matches || paragraphs.filter(p => !p.hidden).at(-1).getBoundingClientRect().bottom < innerHeight * .4);
+  addEventListener("scroll", check, {passive: true});
+  addEventListener("resize", () => { story.done = null; check(); });
+  check();
+  return story;
+}
+
+// Life-cycle story: one dot walks each product through the age groups. Each preset brings its own
+// three products and copy; Story picks and custom selections use the default trio.
+function mountLifeStory(model) {
+  const spec = model.charts.find(chart => chart.id === "life");
+  const product = code => model.codes.indexOf(code);
+  const casts = {
+    "Story picks":      [679, 4078, 676],   // sofas, ladders, rugs
+    "Around the house": [1807, 4057, 649],  // floors, tables, toilets
+    "Team sports":      [1211, 5041, 1212], // football, baseball, golf
+    "Wheels & motors":  [5024, 5022, 5040], // scooters, powered scooters, bicycles
+    "Kids at play":     [1395, 1233, 1333], // toys, trampolines, skateboards
+    "Kitchen & sharp":  [1864, 464, 478],   // counters, knives, drinking glasses
+  };
+  const copy = document.querySelector("#life-copy");
+  const templates = new Map([...copy.querySelectorAll("template[data-life]")].map(t =>
+    [t.dataset.life, [...t.content.querySelectorAll("p")].map(p => p.innerHTML)]));
+  let name = "Story picks";
+  const cast = () => casts[name].map(product);
+  // Steps: each of the three products walks its own line (the labelled dot appears at the youngest age,
+  // then sets off), then all three appear together.
+  const view = index => {
+    const [a, b, c] = cast();
+    return [{trace: {p: a, play: true}}, {trace: {p: b, play: true}}, {trace: {p: c, play: true}}, {trace: null}][index];
+  };
+  spec.setStory(cast());
+  const show = index => spec.apply({metric: "share", ...view(index), frame: spec.frames.length - 1});
+  let story = null; // assigned below; scrollStory calls onDone once while it is being set up
+  story = scrollStory({
+    copy, chart: document.querySelector('[data-view="life"]'), onStep: show,
+    // Once read, the chart is the reader's: it shows their items (or a preset) with every control.
+    onDone: done => {
+      spec.setStory(done ? null : cast());
+      spec.apply({trace: done ? null : view(Math.max(story?.active ?? 0, 0)).trace, frame: spec.frames.length - 1});
+    },
+  });
+  const originals = story.paragraphs.map(p => p.innerHTML);
+  return preset => {
+    const next = templates.has(preset) ? preset : "Story picks";
+    if (next === name) return;
+    name = next;
+    story.paragraphs.forEach((p, i) => {
+      const html = next === "Story picks" ? originals[i] : templates.get(next)[i];
+      // A version without a closing paragraph hides that step (and the all-lines view that goes with it).
+      p.hidden = html === undefined;
+      if (html === undefined || p.innerHTML === html) return;
+      p.classList.add("is-swapping");
+      setTimeout(() => { p.innerHTML = html; p.classList.remove("is-swapping"); }, reduceMotion ? 0 : 180);
+    });
+    if (!story.done) {
+      spec.setStory(cast());
+      if (story.active >= 0) show(story.active);
+    }
+  };
+}
+
+// Flow story: the injury paragraphs; presets swap paragraphs 2–4 and the views that go with them.
+function mountFlowStory(model) {
+  const spec = model.charts.find(chart => chart.id === "flow");
+  const product = code => model.codes.indexOf(code);
+  // Flow indices — body: 0 Head & face, 2 Shoulder & arm, 3 Wrist & hand, 5 Ankle & foot;
+  // diagnosis: 0 Fracture, 1 Sprain / strain, 2 Cut. `route` highlights that product → body →
+  // diagnosis stream exactly as if it had been clicked.
+  const all = {};
+  const plans = {
+    "Story picks":      [all, {body: 0}, {focus: 1267}, {route: [464, 3, 2]}],
+    "Around the house": [all, {body: 0}, {focus: 1842}, {route: [4057, 0, 2]}],
+    "Team sports":      [all, {body: 5}, {focus: 1211}, {route: [1205, 5, 1]}],
+    "Wheels & motors":  [all, {body: 0}, {focus: 1333}, {route: [5036, 2, 0]}],
+    "Kids at play":     [all, {body: 0}, {focus: 1233}, {route: [1244, 2, 0]}],
+    "Kitchen & sharp":  [all, {body: 3}, {focus: 276},  {route: [478, 3, 2]}],
+  };
+  const toPatch = view => ({
+    focus: view.focus ? product(view.focus) : -1, body: view.body ?? -1, diagnosis: -1,
+    inspected: view.route ? `r-${product(view.route[0])}-${view.route[1]}-${view.route[2]}` : undefined,
+  });
+  const copy = document.querySelector("#injury-copy");
+  const templates = new Map([...copy.querySelectorAll("template[data-scrolly]")].map(t =>
+    [t.dataset.scrolly, [...t.content.querySelectorAll("p")].map(p => p.innerHTML)]));
+  let plan = plans["Story picks"];
+  const show = index => spec.apply({...toPatch(plan[index]), frame: spec.frames.length - 1});
+  const story = scrollStory({copy, chart: document.querySelector('[data-view="flow"]'), onStep: show, onDone: () => spec.refit()});
+  const originals = story.paragraphs.map(p => p.innerHTML);
+  // A preset swaps paragraphs 2–4 for that set's copy (Story picks and custom selections keep the
+  // original) and re-points the chart at the paragraph being read.
+  return name => {
+    const next = templates.has(name) ? name : "Story picks";
+    if (plan === plans[next]) return;
+    plan = plans[next];
+    story.paragraphs.slice(1).forEach((p, i) => {
+      const html = next === "Story picks" ? originals[i + 1] : templates.get(next)[i];
+      if (p.innerHTML === html) return;
+      p.classList.add("is-swapping");
+      setTimeout(() => { p.innerHTML = html; p.classList.remove("is-swapping"); }, reduceMotion ? 0 : 180);
+    });
+    if (story.wide.matches && !story.done && story.active >= 0) show(story.active);
+  };
+}
+
+function mountPicker(picker, model, getSelection, setSelection) {
+  const search = picker.select("[data-item-search]");
+  const selectedButton = picker.select('[data-selection="selected"]');
+  const groups = picker.select("[data-groups]");
+  const subgroups = picker.select("[data-subgroups]");
+  const choices = picker.select("[data-items]");
+  const ordered = [...model.all].sort((a, b) => model.products[a].localeCompare(model.products[b]));
+  let group = model.groupNames[0];
+  let subgroup;
+  let selectedOnly = false;
+
+  function chooseCategory() {
+    search.property("value", "");
+    selectedOnly = false;
+    refresh();
+  }
+  function categoryButtons(container, names, active, onChoose) {
+    container.selectAll("button").data(names, name => name).join("button")
+      .attr("type","button").attr("aria-pressed", name => name === active).text(name => name)
+      .on("click", (_, name) => onChoose(name));
+  }
+  function refresh() {
+    const branch = model.taxonomy.get(group);
+    const names = [...branch.keys()].sort();
+    if (!branch.has(subgroup)) subgroup = names[0];
+    categoryButtons(groups, model.groupNames, group, name => { group = name; chooseCategory(); });
+    categoryButtons(subgroups, names, subgroup, name => { subgroup = name; chooseCategory(); });
+    selectedButton.attr("aria-pressed", selectedOnly);
+    const picked = getSelection();
+    const query = search.property("value").trim().toLowerCase();
+    const category = new Set(branch.get(subgroup));
+    const filtered = ordered.filter(p =>
+      (query || selectedOnly || category.has(p)) && (!selectedOnly || picked.has(p)) &&
+      (!query || model.products[p].toLowerCase().includes(query) || model.codeLabel(p).includes(query)));
+    const entries = choices.selectAll("label").data(filtered, p => p)
+      .join(enter => {
+        const item = enter.append("label").attr("class","item-choice");
+        item.append("input").attr("type","checkbox");
+        item.append("span").attr("class","item-name");
+        item.append("span").attr("class","item-code");
+        return item;
+      });
+    entries.select("input").property("checked", p => picked.has(p)).on("change", (event, p) => {
+      const next = new Set(getSelection());
+      if (event.target.checked) next.add(p);
+      else next.delete(p);
+      const neighbor = event.target.closest("label").nextElementSibling?.querySelector("input") ||
+        event.target.closest("label").previousElementSibling?.querySelector("input");
+      setSelection(next);
+      refresh();
+      if (selectedOnly && !next.has(p)) (neighbor || selectedButton.node()).focus();
+    });
+    entries.select(".item-name").text(p => model.products[p]);
+    // Selected items as removable chips above the search field.
+    const chosen = [...picked].sort((a, b) => model.products[a].localeCompare(model.products[b]));
+    picker.select("[data-chosen]").property("hidden", !chosen.length)
+      .selectAll("button").data(chosen, p => p).join("button")
+      .attr("type","button").attr("class","chip").attr("aria-label", p => `Remove ${model.products[p]}`)
+      .html(p => `<span>${model.products[p].replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"})[c])}</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`)
+      .on("click", (_, p) => { const next = new Set(getSelection()); next.delete(p); setSelection(next); refresh(); });
+    entries.select(".item-code").text(p => model.codeLabel(p));
+    choices.selectAll(".empty-items").data(filtered.length ? [] : ["No matching items."])
+      .join("p").attr("class","empty-items text-muted").text(message => message);
+  }
+  search.on("input", refresh);
+  selectedButton.on("click", () => { selectedOnly = !selectedOnly; refresh(); });
+  picker.select('[data-selection="clear"]').on("click", () => { setSelection(new Set()); refresh(); });
+  refresh();
+  return refresh;
+}
+
+const icon = path => `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+const icons = {
+  Play: icon('<path d="M6.5 4.5v11l9-5.5z" fill="currentColor"/>'),
+  Pause: icon('<path d="M7 4.5v11M13 4.5v11" stroke-width="2.4"/>'),
+  Restart: icon('<path d="M4.5 10a5.5 5.5 0 1 0 1.8-4.1"/><path d="M4.5 3.5v3h3"/>'),
+  Previous: icon('<path d="M12.5 5 7.5 10l5 5"/>'),
+  Next: icon('<path d="M7.5 5l5 5-5 5"/>'),
+};
+
+// Charts render as fresh SVG strings. To keep frame changes fluid, every mark is matched to its
+// counterpart in the previous render (same tag, same data-mark, same position among those) and its
+// geometry, colour and opacity are tweened from the old value. Marks with no counterpart fade in.
+const tweened = ["x","y","x1","x2","y1","y2","cx","cy","r","width","height","d","stroke-width","opacity","fill","viewBox"];
+function markKeys(root) {
+  const keys = new Map(), seen = new Map();
+  for (const el of root.querySelectorAll("svg, svg *")) {
+    if (el.tagName === "tspan") continue;
+    const base = `${el.tagName}|${el.closest("[data-mark]")?.dataset.mark ?? ""}`;
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    keys.set(`${base}|${n}`, el);
+  }
+  return keys;
+}
+function snapshot(root) {
+  const attrs = new Map();
+  for (const [key, el] of markKeys(root)) attrs.set(key, Object.fromEntries(tweened.map(a => [a, el.getAttribute(a)])));
+  return attrs;
+}
+function morph(before, root, duration) {
+  if (reduceMotion || !before.size) return;
+  for (const [key, el] of markKeys(root)) {
+    const old = before.get(key);
+    const mark = select(el);
+    if (!old) {
+      if (el.closest("defs") || el.tagName === "text") continue;
+      const opacity = el.getAttribute("opacity") ?? 1;
+      mark.attr("opacity", 0).transition().duration(duration).ease(easeCubicOut).attr("opacity", opacity);
+      continue;
+    }
+    const changed = tweened.filter(a => old[a] !== null && el.getAttribute(a) !== null && old[a] !== el.getAttribute(a));
+    if (!changed.length) continue;
+    const next = Object.fromEntries(changed.map(a => [a, el.getAttribute(a)]));
+    for (const a of changed) mark.attr(a, old[a]);
+    const t = mark.transition().duration(duration).ease(easeCubicOut);
+    for (const a of changed) t.attr(a, next[a]);
+  }
+}
+
+function mountChart(container, spec, model) {
+  const section = container.append("section").attr("class","chart").attr("data-view",spec.id)
+    .attr("aria-labelledby",`${spec.id}-title`);
+  section.append("h2").attr("id",`${spec.id}-title`).text(spec.title);
+  section.append("p").attr("class","view-note").text(spec.note);
+  const state = {
+    ...spec.defaults, products: [], frame: spec.frames.length - 1,
+    speed: reduceMotion ? 1300 : 850,
+  };
+  let timer = null;
+  let inspected;
+  let result;
+  let previousWidth = 0;
+
+  // One toolbar row: filters on the left, playback on the right, so the plot gets the vertical room.
+  const toolbarWrap = section.append("div").attr("class","toolbar-wrap");
+  const toolbarInner = toolbarWrap.append("div").attr("class","toolbar-inner");
+  toolbarInner.append("p").attr("class","customize-hint").text("Change these filters and/or timeline to customize this chart.");
+  const toolbar = toolbarInner.append("div").attr("class","toolbar");
+  const fields = toolbar.append("div").attr("class","controls");
+  const controls = toolbar.append("div").attr("class","controls playback");
+  const timeField = controls.append("label").attr("class","field time-field");
+  const timeLabel = timeField.append("span").attr("data-frame","");
+  let scrubbing = false;
+  const range = timeField.append("input").attr("type","range").attr("min",0)
+    .attr("max",spec.frames.length-1).attr("step","any").attr("aria-label",spec.frameLabel)
+    .on("input", event => {
+      pause();
+      scrubbing = true;
+      const frame = Math.round(+event.target.value);
+      if (frame !== state.frame) { state.frame = frame; draw(); }
+    })
+    .on("change", () => { scrubbing = false; settleThumb(); })
+    .on("keydown", event => {
+      // Arrow keys step whole frames, as before.
+      const delta = {ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1}[event.key];
+      if (delta === undefined) return;
+      event.preventDefault();
+      step(delta);
+    });
+  // On release the thumb eases onto the frame it chose instead of jumping.
+  function settleThumb() {
+    const from = +range.property("value"), to = state.frame;
+    if (reduceMotion || from === to) return range.property("value", to);
+    const t0 = performance.now();
+    const tick = now => {
+      if (scrubbing) return;
+      const k = Math.min(1, (now - t0) / 180);
+      range.property("value", from + (to - from) * easeCubicOut(k));
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  const dropdowns = new Map();
+  function addDropdown(parent, config) {
+    const field = parent.append("label").attr("class","field");
+    field.append("span").text(config.label);
+    const menu = field.append("select").attr("aria-label",config.label).on("change", event => {
+      const wasPlaying = timer !== null;
+      pause();
+      state[config.key] = typeof state[config.key] === "number" ? +event.target.value : event.target.value;
+      inspected = undefined;
+      if (config.key === "speed" && wasPlaying) start(false);
+      else draw();
+    });
+    dropdowns.set(config.key, menu);
+    setOptions(menu, config.options);
+  }
+  function setOptions(menu, options) {
+    menu.selectAll("option").data(options, ([key]) => key).join("option")
+      .attr("value", ([value]) => value).text(([, label]) => label);
+  }
+  spec.filters.forEach(config => addDropdown(fields, config));
+  addDropdown(controls, {key:"speed",label:"Playback speed",options:[[1300,"Slow"],[850,"Normal"],[425,"Fast"]]});
+  const buttons = controls.append("div").attr("class","buttons").attr("role","group").attr("aria-label","Playback controls");
+  const addButton = (label, action) => buttons.append("button").attr("type","button").attr("class","icon-button")
+    .attr("aria-label",label).attr("data-tooltip",label).html(icons[label]).on("click",action);
+  const play = addButton("Play", () => {
+    if (timer === null) start(false);
+    else { pause(); draw(); }
+  }).classed("primary",true);
+  addButton("Restart", () => start(true));
+  const previous = addButton("Previous", () => step(-1));
+  const next = addButton("Next", () => step(1));
+  const plot = section.append("div").attr("class","plot").on("click", event => {
+    const mark = event.target.closest("[data-mark]");
+    if (!mark) {
+      // Clicking empty chart space clears a flow selection.
+      if (inspected && event.target.closest("svg")) { inspected = undefined; draw(); }
+      return;
+    }
+    const [key,value,other] = mark.dataset.mark.split(":");
+    pause();
+    // Clicking the selected stream again steps back: a route returns to its product → body pair, a pair clears.
+    if (key === "link" && value === inspected) inspected = value.startsWith("r-") ? `0-${value.split("-").slice(1,3).join("-")}` : undefined;
+    else inspected = key === "link" ? value : undefined;
+    if (key === "frame" || dropdowns.has(key)) {
+      state[key] = state[key] === +value && (key === "body" || key === "diagnosis") ? -1 : +value;
+    }
+    if (other !== undefined) state[spec.extraMark] = +other;
+    draw();
+  });
+  const legend = section.append("div").attr("class","legend");
+  const detail = section.append("p").attr("class","detail").attr("aria-live","polite").attr("aria-atomic","true");
+  const data = section.append("details").attr("class","data").on("toggle", showTable);
+  data.append("summary").text("View data table");
+  const table = data.append("div");
+
+  function showTable() {
+    if (data.property("open") && result) table.html(result.table());
+  }
+  function draw(announce = true) {
+    const width = Math.floor(plot.node().getBoundingClientRect().width);
+    if (width < 1) return;
+    previousWidth = width;
+    for (const [key,menu] of dropdowns) menu.property("value", String(state[key]));
+    if (!scrubbing) range.property("value",state.frame);
+    range.attr("aria-valuetext",spec.frames[state.frame]);
+    timeLabel.text(`${spec.frameLabel} · ${spec.frames[state.frame]}`);
+    const playLabel = timer === null ? "Play" : "Pause";
+    if (play.attr("aria-label") !== playLabel) play.attr("aria-label",playLabel).attr("data-tooltip",playLabel).html(icons[playLabel]);
+    previous.property("disabled",state.frame === 0);
+    next.property("disabled",state.frame === spec.frames.length-1);
+    result = state.products.length ? spec.draw(width,state,inspected,spec.id === "flow" ? fitHeight() : undefined) : {
+      plot:'<div class="empty-notice" role="status"><p>Please select at least one item.</p><span>Pick a preset above, or open Edit items.</span></div>',
+      legend:"", detail:"",
+      table:() => "<p>Choose products to see estimates.</p>",
+    };
+    const scrollPlot = spec.id === "heat" && state.products.length > 15;
+    const before = snapshot(plot.node());
+    plot.html(result.plot).classed("is-long",scrollPlot).attr("data-lenis-prevent",scrollPlot ? "" : null)
+      .attr("tabindex",scrollPlot ? 0 : null).attr("aria-label",scrollPlot ? `${spec.title}, scrollable chart` : null);
+    // A chart can run its own entrance (the life-cycle dot); everything else morphs from the last frame.
+    if (result.animate) result.animate(plot.node(), reduceMotion);
+    else morph(before, plot.node(), scrubbing ? 260 : timer === null ? 420 : Math.min(tick * .9, 700));
+    legend.html(result.legend || "").property("hidden",!result.legend);
+    detail.attr("aria-live",announce ? "polite" : "off");
+    if (detail.text() !== result.detail) detail.text(result.detail);
+    showTable();
+  }
+  // Plot height that keeps title, controls, plot and readout on one screen below the sticky item bar.
+  function fitHeight() {
+    const box = getComputedStyle(section.node());
+    const wrap = toolbarWrap.node();
+    const target = getComputedStyle(wrap).getPropertyValue("--open").trim() === "0" ? 0 : toolbarInner.node().scrollHeight;
+    const chrome = section.node().offsetHeight - parseFloat(box.paddingTop) - parseFloat(box.paddingBottom)
+      - plot.node().offsetHeight - wrap.offsetHeight + target;
+    const bar = document.querySelector("#items-bar")?.offsetHeight ?? 0;
+    return innerHeight - bar - chrome - 32;
+  }
+  function pause() {
+    clearInterval(timer);
+    timer = null;
+  }
+  function step(direction) {
+    pause();
+    state.frame = Math.max(0,Math.min(spec.frames.length-1,state.frame+direction));
+    draw();
+  }
+  let tick = state.speed;
+  function start(reset, interval = state.speed) {
+    pause();
+    tick = interval;
+    if (reset || state.frame === spec.frames.length-1) state.frame = 0;
+    timer = setInterval(() => {
+      state.frame++;
+      const finished = state.frame === spec.frames.length-1;
+      if (finished) pause();
+      draw(finished);
+    },interval);
+    draw();
+  }
+  if (spec.id === "flow") {
+    let lastViewport = innerHeight;
+    addEventListener("resize", () => { if (innerHeight !== lastViewport) { lastViewport = innerHeight; draw(false); } });
+  }
+  new ResizeObserver(() => {
+    if (Math.floor(plot.node().getBoundingClientRect().width) !== previousWidth) draw(false);
+  }).observe(plot.node());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && timer !== null) { pause(); draw(false); }
+  });
+  spec.refit = () => draw(false);
+  // Scroll steps set filters directly; a product that isn't selected falls back to "any".
+  spec.apply = ({inspected: highlight, ...patch}) => {
+    pause();
+    inspected = highlight;
+    Object.assign(state, patch);
+    if (state.focus !== -1 && !state.products.includes(state.focus)) state.focus = -1;
+    draw();
+  };
+  let selection = [];
+  let story = null;
+  spec.setStory = list => { story = list; setProducts(story ?? selection); };
+  spec.play = interval => start(true, interval);
+  return products => { selection = products; setProducts(story ?? selection); };
+  function setProducts(products) {
+    pause();
+    inspected = undefined;
+    state.products = products;
+    for (const key of ["inspect","focus"]) {
+      const menu = dropdowns.get(key);
+      if (!menu) continue;
+      const options = products.map(p => [p,`${model.shortName(p, 30)} (${model.codeLabel(p)})`]);
+      if (!products.includes(state[key])) state[key] = key === "focus" ? -1 : products[0] ?? -1;
+      setOptions(menu,key === "focus" ? [[-1,"Any selected product"],...options] : options);
+      menu.property("disabled",!products.length);
+    }
+    draw();
+  }
+}
+
+function mountTooltip(explorer) {
+  const tooltip = select("#chart-tooltip");
+  const hide = () => tooltip.property("hidden",true);
+  explorer.on("pointermove.tooltip", event => {
+    const mark = event.target.closest("[data-tooltip]");
+    if (!mark || event.pointerType === "touch") { hide(); return; }
+    tooltip.text(mark.dataset.tooltip).property("hidden",false);
+    const box = tooltip.node().getBoundingClientRect();
+    const left = Math.max(8,Math.min(event.clientX+12,window.innerWidth-box.width-8));
+    const top = event.clientY+16+box.height < window.innerHeight ? event.clientY+16 : Math.max(8,event.clientY-box.height-12);
+    tooltip.style("left",`${left}px`).style("top",`${top}px`);
+  }).on("pointerleave.tooltip pointerdown.tooltip",hide);
+  document.addEventListener("scroll",hide,{passive:true,capture:true});
+}
+
+startExplorer().catch(error => {
+  console.error(error);
+  select("#explorer").property("hidden",true);
+  select("#loading").attr("role","alert").text("The injury data could not load. Open this page in a current browser and keep its assets folder alongside it.");
+});
