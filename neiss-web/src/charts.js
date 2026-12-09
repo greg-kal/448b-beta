@@ -37,7 +37,6 @@ export function makeExplorer(D) {
   const seriesColors = [1, 2, 3, 4, 5, 6, 2, 3, 4];
   const color = (i) =>
     `var(--viz-series-${seriesColors[i % seriesColors.length]}, var(--primary))`;
-  const dash = (p) => ["", "7 4", "3 3", "9 3 2 3"][Math.floor(p / 6) % 4];
   const eligible = (n, w) => n >= 20 && w >= 1200;
   const adequate = (record) => eligible(record[0], record[1]);
   const show = (record, format) =>
@@ -74,19 +73,6 @@ export function makeExplorer(D) {
   const label = (x, y, value, anchor = "start", cls = "", extra = "") =>
     `<text x="${x}" y="${y}" text-anchor="${anchor}" class="${cls}" ${extra}>${esc(value)}</text>`;
   const tooltip = (value) => `data-tooltip="${esc(value)}"`;
-  const shareMax =
-    Math.ceil(
-      D.series.reduce(
-        (max, year, y) =>
-          Math.max(
-            max,
-            ...year.map((row, a) =>
-              percent(Math.max(...row.map((r) => r[1])), D.totals[y][a]),
-            ),
-          ),
-        0,
-      ) / 10,
-    ) * 10;
   const countMax =
     Math.ceil(
       D.series.reduce(
@@ -608,139 +594,6 @@ export function makeExplorer(D) {
             ]),
             `Treatment outcomes, ${years[s.frame]}, ${D.ages[s.age]}`,
           ),
-      };
-    },
-  });
-
-  charts.push({
-    id: "trend",
-    title: "Twenty years of change",
-    note: "Annual estimates by product. Gaps indicate unavailable estimates.",
-    frames: yearOptions,
-    frameLabel: "Inspect through year",
-    defaults: { age: 0, metric: "count" },
-    filters: [filters.age(), filters.metric()],
-    draw(w, s) {
-      const h = 320,
-        bottom = h - 45,
-        left = 49,
-        right = 23;
-      const x = scaleLinear([0, years.length - 1], [left, w - right]);
-      const val = (r, i) =>
-        s.metric === "count" ? r[1] : percent(r[1], D.totals[i][s.age]);
-      const max = s.metric === "count" ? countMax : shareMax;
-      const formatter = s.metric === "count" ? num : pct;
-      const y = scaleLinear([0, max], [bottom, 48]);
-      const yt = Array.from({ length: 5 }, (_, i) => (i * max) / 4).map((v) => [
-        v,
-        s.metric === "count" ? compact.format(v) : v + "%",
-      ]);
-      const xt = (w < 480 ? [0, 8, 14, 19] : [0, 4, 8, 12, 16, 19]).map((i) => [
-        i,
-        years[i],
-      ]);
-      let marks = axis(
-        w,
-        h,
-        xt,
-        yt,
-        x,
-        y,
-        left,
-        bottom,
-        "Treatment year",
-        s.metric === "count" ? "Estimated ED visits" : "Share of ED visits",
-      );
-      marks +=
-        line(x(13), 48, x(13), bottom, "gridline", 'stroke-dasharray="3 3"') +
-        label(
-          x(13) - 4,
-          30,
-          "2019: coding change",
-          "end",
-          "axis-label text-small",
-        );
-      marks +=
-        line(
-          x(s.frame),
-          48,
-          x(s.frame),
-          bottom,
-          "",
-          'stroke="var(--foreground)" opacity=".5"',
-        ) +
-        label(
-          x(s.frame),
-          43,
-          years[s.frame],
-          s.frame > 16 ? "end" : "start",
-          "text-small",
-        );
-      const point = (r, i) => x(i) + "," + y(val(r, i));
-      for (const p of s.products) {
-        let d = "";
-        const rows = D.series.map((year) => year[s.age][p]);
-        for (let i = 0; i < rows.length; i++) {
-          if (adequate(rows[i]))
-            d += (i && adequate(rows[i - 1]) ? "L" : "M") + point(rows[i], i);
-        }
-        const id = `neiss-trend-clip-${p}`;
-        const stroke = `fill="none" stroke="${color(p)}" stroke-width="2.25" stroke-dasharray="${dash(p)}"`;
-        marks += `<defs><clipPath id="${id}"><rect x="0" y="0" width="${x(s.frame) + 1}" height="${h}"/></clipPath></defs><path d="${d}" ${stroke} opacity=".23"/><path d="${d}" ${stroke} clip-path="url(#${id})"/>`;
-        rows.forEach((r, i) => {
-          if (adequate(r))
-            marks += `<circle cx="${x(i)}" cy="${y(val(r, i))}" r="${i === s.frame ? 4.5 : 2.5}" fill="${color(p)}" opacity="${i > s.frame ? 0.39 : 1}" class="cursor-interaction" data-mark="frame:${i}" ${tooltip(`${D.products[p]} · ${years[i]} · ${formatter(val(r, i))}${s.metric === "count" ? " estimated visits" : ""}`)}/>`;
-        });
-      }
-      const current = s.products.map((p) => [p, D.series[s.frame][s.age][p]]);
-      const leader = current
-        .filter(([, r]) => adequate(r))
-        .sort((a, b) => b[1][1] - a[1][1])[0];
-      const detail = leader
-        ? `${years[s.frame]} · ${D.ages[s.age]} · ${D.products[leader[0]]} leads selected products with ${formatter(val(leader[1], s.frame))}${s.metric === "count" ? " estimated visits" : " of visits"}`
-        : `${years[s.frame]} · No available estimates for the selected products.`;
-      const legend =
-        s.products.length > 15
-          ? '<p class="text-small">Select a point to inspect its year, or open the data table for product values.</p>'
-          : `<div class="viz-row text-small">${s.products
-              .map(
-                (p) =>
-                  `<span class="series-label" ${tooltip(D.products[p])}><svg width="28" height="11" aria-hidden="true"><line x1="1" x2="26" y1="6" y2="6" stroke="${color(p)}" stroke-width="2.5" stroke-dasharray="${dash(p)}"/></svg> ${esc(shortProduct(p, 25))}</span>`,
-              )
-              .join("")}</div>`;
-      return {
-        plot: svg(
-          w,
-          h,
-          `Twenty-year line chart, ${D.ages[s.age]}. Selected year ${years[s.frame]}. An exact values table is provided.`,
-          marks,
-        ),
-        detail,
-        legend: (s.age === 7
-          ? `<p class="text-small">All 75+ visits: ${(D.totals[0][s.age] / 1e6).toFixed(1)}M in ${years[0]} → ${(D.totals.at(-1)[s.age] / 1e6).toFixed(1)}M in ${years.at(-1)}.</p>`
-          : "") + legend,
-        table: () =>
-          s.products.length <= 15
-            ? table(
-                ["Year", ...s.products.map((p) => D.products[p])],
-                years.map((year, i) => [
-                  year,
-                  ...s.products.map((p) =>
-                    show(D.series[i][s.age][p], () =>
-                      formatter(val(D.series[i][s.age][p], i)),
-                    ),
-                  ),
-                ]),
-                "Annual estimates for selected products",
-              )
-            : table(
-                ["Product", String(years[s.frame])],
-                current.map(([p, r]) => [
-                  D.products[p],
-                  show(r, () => formatter(val(r, s.frame))),
-                ]),
-                "Annual estimates at the selected year",
-              ),
       };
     },
   });

@@ -50,7 +50,6 @@ async function startExplorer() {
   let selected = new Set(saved ? model.all.filter(p => saved.includes(model.codes[p])) : model.defaults);
   const explorer = select("#explorer").property("hidden", false);
   const updates = model.charts.map(spec => mountChart(explorer.select("#charts"), spec, model));
-  const trend = model.charts.find(spec => spec.id === "trend");
   const setLifePreset = mountLifeStory(model);
   const setScrollyPreset = mountFlowStory(model);
   const bar = orderCharts();
@@ -71,7 +70,6 @@ async function startExplorer() {
       const picker = bar.querySelector(".item-picker");
       picker.open = !picker.open;
     });
-  let greyWave = false;
   const syncPresets = () => {
     let matched = false;
     presetButtons.attr("aria-pressed", ([, products]) => {
@@ -82,11 +80,6 @@ async function startExplorer() {
     customButtons.attr("aria-pressed", !matched && selected.size > 0);
     // The age story swaps to the active preset's story; Story picks and custom selections keep the soccer story.
     const active = presetSets.find(([, products]) => products.length === selected.size && products.every(p => selected.has(p)))?.[0];
-    const nextGreyWave = active === "The grey wave";
-    if (nextGreyWave !== greyWave) {
-      greyWave = nextGreyWave;
-      trend.apply({age: greyWave ? 7 : 0});
-    }
     setScrollyPreset(active);
     setLifePreset(active);
     const story = document.querySelector("[data-preset-story]");
@@ -121,9 +114,8 @@ function orderCharts() {
   const view = id => charts.querySelector(`[data-view="${id}"]`);
   group.append(
     bar, view("life").closest(".scrolly"),
-    document.querySelector("#trend-copy"), view("trend"),
-    document.querySelector("#scatter-copy"), view("scatter"),
     view("flow").closest(".scrolly"),
+    document.querySelector("#scatter-copy"), view("scatter"),
   );
   charts.append(group);
   return bar;
@@ -536,7 +528,7 @@ function mountChart(container, spec, model) {
     // Clicking the selected stream again steps back: a route returns to its product → body pair, a pair clears.
     if (key === "link" && value === inspected) inspected = value.startsWith("r-") ? `0-${value.split("-").slice(1,3).join("-")}` : undefined;
     else inspected = key === "link" ? value : undefined;
-    if (key === "frame" || dropdowns.has(key) || (spec.id === "scatter" && key === "inspect")) {
+    if (dropdowns.has(key) || (spec.id === "scatter" && key === "inspect")) {
       state[key] = state[key] === +value && (key === "body" || key === "diagnosis") ? -1 : +value;
     }
     draw();

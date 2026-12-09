@@ -6,7 +6,7 @@ import {makeExplorer} from "./src/charts.js";
 
 const model = makeExplorer(JSON.parse(zlib.gunzipSync(Buffer.from(catalog, "base64"))));
 const width = 900;
-assert.deepEqual(model.charts.map(spec => spec.id).sort(), ["flow", "life", "scatter", "trend"]);
+assert.deepEqual(model.charts.map(spec => spec.id), ["life", "flow", "scatter"]);
 for (const spec of model.charts) {
   const state = {...spec.defaults, products: model.defaults, frame: spec.frames.length - 1};
   const {plot} = spec.draw(width, state);
