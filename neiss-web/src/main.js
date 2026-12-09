@@ -7,6 +7,34 @@ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Wheel motion settles quickly; touch, keyboard, and nested scrolling keep their native behavior.
 const lenis = reduceMotion ? null : new Lenis({autoRaf: true, lerp: .14, anchors: {duration: .7}});
 
+if (!reduceMotion) {
+  const hero = document.querySelector(".hero");
+  const stage = hero.querySelector(".hero-stage");
+  const phases = [...stage.querySelectorAll(".hero-phase")];
+  hero.style.setProperty("--hero-phase-count", phases.length);
+  phases.forEach((phase, i) => phase.style.setProperty("--hero-phase-index", i));
+  let frame = null;
+  let progress = -1;
+  function updateHero() {
+    frame = null;
+    const travel = hero.offsetHeight - stage.offsetHeight;
+    const last = phases.length - 1;
+    const next = travel > 0 ? Math.min(last, Math.max(0, -hero.getBoundingClientRect().top / travel * last)) : 0;
+    if (next === progress) return;
+    progress = next;
+    hero.style.setProperty("--hero-progress", progress.toFixed(3));
+    const active = Math.round(progress);
+    phases.forEach((phase, i) => phase.toggleAttribute("data-current", i === active));
+  }
+  function scheduleHero() {
+    if (frame === null) frame = requestAnimationFrame(updateHero);
+  }
+  hero.classList.add("is-scroll-driven");
+  updateHero();
+  addEventListener("scroll", scheduleHero, {passive: true});
+  addEventListener("resize", scheduleHero);
+}
+
 const presets = [
   ["The grey wave", greyWaveCodes],
   ["Story picks", [1807,1842,4076,4074,5040,1205,1211,1267,464]],
@@ -52,7 +80,9 @@ async function startExplorer() {
   const updates = model.charts.map(spec => mountChart(explorer.select("#charts"), spec, model));
   const setLifePreset = mountLifeStory(model);
   const setScrollyPreset = mountFlowStory(model);
-  const bar = orderCharts();
+  mountScatterStory(model);
+  const picker = orderCharts();
+  mountPickerRail(picker);
   function updateProducts() {
     const products = [...selected];
     explorer.selectAll("[data-item-count]").text(`(${products.length})`);
@@ -63,12 +93,12 @@ async function startExplorer() {
   const presetButtons = explorer.selectAll("[data-presets]").selectAll("button.preset").data(presetSets).join("button")
     .attr("type","button").attr("class","preset").text(([name]) => name)
     .on("click", (_, [, products]) => setSelected(new Set(products)));
-  // "Custom" opens that bar's item picker; it reads as chosen whenever the selection matches no preset.
+  // "Custom" opens the item picker and reads as chosen when the selection matches no preset.
   const customButtons = explorer.selectAll("[data-presets]").append("button")
     .attr("type","button").attr("class","preset preset-custom").text("Custom")
     .on("click", () => {
-      const picker = bar.querySelector(".item-picker");
-      picker.open = !picker.open;
+      const editor = picker.querySelector(".item-picker");
+      editor.open = !editor.open;
     });
   const syncPresets = () => {
     let matched = false;
@@ -78,16 +108,12 @@ async function startExplorer() {
       return on;
     });
     customButtons.attr("aria-pressed", !matched && selected.size > 0);
-    // The age story swaps to the active preset's story; Story picks and custom selections keep the soccer story.
+    // A preset changes the narration alongside the charts.
     const active = presetSets.find(([, products]) => products.length === selected.size && products.every(p => selected.has(p)))?.[0];
     setScrollyPreset(active);
     setLifePreset(active);
-    const story = document.querySelector("[data-preset-story]");
-    const html = document.querySelector(`template[data-story="${active}"]`)?.innerHTML ?? defaultStory;
-    swapCopy(story, html);
   };
-  const defaultStory = document.querySelector('template[data-story="Story picks"]').innerHTML;
-  const refreshPicker = mountPicker(select(bar.querySelector(".item-picker")), model, () => selected, setSelected);
+  const refreshPicker = mountPicker(select(picker.querySelector(".item-picker")), model, () => selected, setSelected);
   function setSelected(next) {
     selected = next;
     updateProducts();
@@ -108,56 +134,110 @@ async function startExplorer() {
 
 function orderCharts() {
   const charts = document.querySelector("#charts");
-  const bar = document.querySelector("#items-bar");
+  const picker = document.querySelector("#items-bar");
   const group = document.createElement("div");
   group.className = "chart-group";
   const view = id => charts.querySelector(`[data-view="${id}"]`);
   group.append(
-    bar, view("life").closest(".scrolly"),
+    view("life").closest(".scrolly"),
     view("flow").closest(".scrolly"),
-    document.querySelector("#scatter-copy"), view("scatter"),
+    view("scatter").closest(".scrolly"),
   );
-  charts.append(group);
-  return bar;
+  charts.append(picker, group);
+  return picker;
+}
+
+function mountPickerRail(picker) {
+  const trigger = picker.querySelector(".picker-trigger");
+  const panel = picker.querySelector(".picker-panel");
+  let pinned = false;
+  function setOpen(open) {
+    trigger.setAttribute("aria-expanded", String(open));
+    panel.inert = !open;
+  }
+  function close() {
+    pinned = false;
+    setOpen(false);
+  }
+  trigger.addEventListener("click", () => {
+    pinned = !pinned;
+    setOpen(pinned);
+  });
+  picker.addEventListener("pointerenter", event => {
+    if (event.pointerType === "mouse") setOpen(true);
+  });
+  picker.addEventListener("pointerleave", event => {
+    if (event.pointerType === "mouse" && !pinned && !panel.contains(document.activeElement)) setOpen(false);
+  });
+  picker.addEventListener("focusout", event => {
+    if (!pinned && !picker.contains(event.relatedTarget) && !picker.matches(":hover")) setOpen(false);
+  });
+  document.addEventListener("pointerdown", event => {
+    if (!panel.inert && !picker.contains(event.target)) close();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || panel.inert) return;
+    if (picker.contains(document.activeElement)) trigger.focus({preventScroll: true});
+    close();
+  });
+  new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) close();
+  }).observe(trigger);
 }
 
 // A scroll story: the copy's paragraphs scroll past a pinned chart and each one sets the chart's view.
 // While the story is being read the chart's filters and playback are tucked away; once the last
 // paragraph has passed, the chart slides to the centre and its controls unfold. Scrolling back up
-// reverses both. On screens under 1100px the copy simply sits above an always-editable chart.
-function scrollStory({copy, chart, onStep, onDone = () => {}}) {
+// reverses both. Narrow screens keep the chart above the copy.
+function scrollStory({copy, chart, onIntro, onStep, onDone, stacked = false}) {
   const scrolly = document.createElement("div");
   const steps = document.createElement("div");
   scrolly.className = "scrolly";
+  scrolly.classList.toggle("scrolly-stacked", stacked);
   steps.className = "scrolly-steps";
+  const intro = document.createElement("div");
+  intro.className = "scrolly-intro";
+  intro.setAttribute("aria-hidden", "true");
   chart.before(scrolly);
-  steps.append(...copy.children);
+  steps.append(intro, ...copy.children);
   copy.remove();
   scrolly.append(steps, chart);
   const wide = matchMedia("(min-width: 1100px)");
   const paragraphs = [...steps.querySelectorAll(":scope > p")];
   const controls = [...chart.querySelectorAll(".toolbar-wrap, .data")];
-  const story = {paragraphs, active: -1, done: null, wide, refresh};
+  const story = {paragraphs, active: -1, done: null, intro: null, refresh, finish};
   let frame = null;
   let centredWidth = 0;
   function refresh() {
     if (frame === null) frame = requestAnimationFrame(check);
   }
+  const isStacked = () => stacked || !wide.matches;
+  const endLine = () => innerHeight * (isStacked() ? .53 : .32);
+  function finish() {
+    const last = paragraphs.filter(p => !p.hidden).at(-1);
+    const target = scrollY + last.getBoundingClientRect().bottom - endLine() + 2;
+    if (lenis) lenis.scrollTo(target, {immediate: true});
+    else window.scrollTo(0, target);
+    check();
+  }
   function check() {
     frame = null;
     const shown = paragraphs.filter(p => !p.hidden);
     const lastBottom = shown.at(-1).getBoundingClientRect().bottom;
-    const done = !wide.matches || lastBottom < innerHeight * .32;
-    const readingLine = innerHeight * .52;
+    const done = lastBottom < endLine();
+    const readingLine = innerHeight * (isStacked() ? .76 : .52);
     let active = -1;
     if (!done && shown[0].getBoundingClientRect().top <= readingLine) {
       const paragraph = shown.find(p => p.getBoundingClientRect().bottom > readingLine) ?? shown.at(-1);
       active = paragraphs.indexOf(paragraph);
     }
-    if (done && wide.matches && (done !== story.done || centredWidth !== innerWidth)) {
+    if (done && (done !== story.done || centredWidth !== innerWidth)) {
+      const bounds = scrolly.getBoundingClientRect();
       const gap = parseFloat(getComputedStyle(scrolly).columnGap) || 0;
-      const centre = steps.getBoundingClientRect().right + gap + chart.offsetWidth / 2;
-      chart.style.setProperty("--shift", `${innerWidth / 2 - centre}px`);
+      const centre = isStacked()
+        ? bounds.left + bounds.width / 2
+        : steps.getBoundingClientRect().right + gap + chart.offsetWidth / 2;
+      chart.style.setProperty("--shift", `${document.documentElement.clientWidth / 2 - centre}px`);
       centredWidth = innerWidth;
     }
     if (done !== story.done) {
@@ -165,6 +245,12 @@ function scrollStory({copy, chart, onStep, onDone = () => {}}) {
       scrolly.classList.toggle("is-done", done);
       controls.forEach(control => { control.inert = !done; });
       onDone(done);
+    }
+    const inIntro = !done && active === -1;
+    if (inIntro !== story.intro) {
+      story.intro = inIntro;
+      scrolly.classList.toggle("is-intro", inIntro);
+      if (inIntro) onIntro();
     }
     if (active === story.active) return;
     story.active = active;
@@ -174,6 +260,9 @@ function scrollStory({copy, chart, onStep, onDone = () => {}}) {
   lenis?.on("scroll", refresh);
   addEventListener("scroll", refresh, {passive: true});
   addEventListener("resize", refresh);
+  new ResizeObserver(() => {
+    scrolly.style.setProperty("--pinned-chart-height", `${chart.offsetHeight}px`);
+  }).observe(chart, {box: "border-box"});
   check();
   return story;
 }
@@ -204,13 +293,14 @@ function mountLifeStory(model) {
     return [{trace: {p: a, play: true}}, {trace: {p: b, play: true}}, {trace: {p: c, play: true}}, {trace: null}][index];
   };
   spec.setStory(cast());
-  const show = index => spec.apply({metric: "share", ...view(index), frame: spec.frames.length - 1});
+  const show = index => spec.apply({metric: "share", ...view(index), intro: false, frame: spec.frames.length - 1});
+  const showIntro = () => spec.apply({metric: "share", ...view(0), intro: true, frame: spec.frames.length - 1});
   const story = scrollStory({
-    copy, chart: document.querySelector('[data-view="life"]'), onStep: show,
+    copy, chart: document.querySelector('[data-view="life"]'), onIntro: showIntro, onStep: show,
     // Once read, the chart is the reader's: it shows their items (or a preset) with every control.
     onDone: done => {
       spec.setStory(done ? null : cast());
-      spec.apply({trace: null, frame: spec.frames.length - 1});
+      spec.apply({trace: null, intro: false, frame: spec.frames.length - 1});
     },
   });
   const originals = story.paragraphs.map(p => p.innerHTML);
@@ -226,7 +316,8 @@ function mountLifeStory(model) {
     });
     if (!story.done) {
       spec.setStory(cast());
-      if (story.active >= 0 && !story.paragraphs[story.active].hidden) show(story.active);
+      if (story.intro) showIntro();
+      else if (story.active >= 0 && !story.paragraphs[story.active].hidden) show(story.active);
     }
     story.refresh();
   };
@@ -262,33 +353,28 @@ function mountFlowStory(model) {
   const templates = new Map([...copy.querySelectorAll("template[data-scrolly]")].map(t =>
     [t.dataset.scrolly, [...t.content.querySelectorAll("p")].map(p => p.innerHTML)]));
   let plan = plans["Story picks"];
-  function apply(view, guided) {
+  function apply(view, guided, intro = false) {
     chart.classList.toggle("is-guided", guided);
     spec.apply({
       age: plan === greyWave ? 7 : 0,
+      intro,
       storyRoutes: guided ? featuredRoutes : undefined,
       ...toPatch(view),
       frame: spec.frames.length - 1,
     });
   }
   const show = index => apply(plan[index], plan === greyWave);
+  const showIntro = () => apply(all, plan === greyWave, true);
   const explore = () => apply(all, false);
-  const wide = matchMedia("(min-width: 1100px)");
-  const story = scrollStory({copy, chart, onStep: show, onDone: done => {
-    if (plan === greyWave && wide.matches) {
-      if (done) explore();
-      else show(0);
-    } else if (chart.classList.contains("is-guided")) {
-      show(0);
-    }
-    spec.refit();
+  const story = scrollStory({copy, chart, onIntro: showIntro, onStep: show, onDone: done => {
+    if (done) explore();
   }});
   const exploreButton = document.createElement("button");
   exploreButton.type = "button";
   exploreButton.className = "text-button flow-explore";
   exploreButton.textContent = "Explore all selected products";
   exploreButton.addEventListener("click", () => {
-    explore();
+    story.finish();
     chart.querySelector(".toolbar select").focus({preventScroll: true});
   });
   chart.querySelector(".data").before(exploreButton);
@@ -304,12 +390,22 @@ function mountFlowStory(model) {
       const html = next === "Story picks" ? originals[i + 1] : templates.get(next)[i];
       swapCopy(p, html);
     });
-    if (story.wide.matches && !story.done && story.active >= 0) show(story.active);
-    else if (plan === greyWave) {
-      if (story.wide.matches && story.done) explore();
-      else show(0);
-    } else if (wasGuided) explore();
+    if (story.intro) showIntro();
+    else if (!story.done && story.active >= 0) show(story.active);
+    else if (plan === greyWave || wasGuided) explore();
   };
+}
+
+function mountScatterStory(model) {
+  const spec = model.charts.find(chart => chart.id === "scatter");
+  scrollStory({
+    copy: document.querySelector("#scatter-copy"),
+    chart: document.querySelector('[data-view="scatter"]'),
+    stacked: true,
+    onIntro: () => spec.apply({intro: true, age: 7}),
+    onStep: index => spec.apply({intro: false, age: index < 3 ? 7 : 0}),
+    onDone: done => { if (done) spec.apply({intro: false, age: 0}); },
+  });
 }
 
 function mountPicker(picker, model, getSelection, setSelection) {
@@ -540,7 +636,7 @@ function mountChart(container, spec, model) {
   const table = data.append("div");
 
   function showTable() {
-    if (data.property("open") && result) table.html(result.table());
+    if (data.property("open") && result?.table) table.html(result.table());
   }
   function draw(announce = true) {
     const width = Math.floor(plot.node().getBoundingClientRect().width);
@@ -554,7 +650,8 @@ function mountChart(container, spec, model) {
     if (play.attr("aria-label") !== playLabel) play.attr("aria-label",playLabel).attr("data-tooltip",playLabel).html(icons[playLabel]);
     previous.property("disabled",state.frame === 0);
     next.property("disabled",state.frame === spec.frames.length-1);
-    result = state.products.length ? spec.draw(width,state,inspected,spec.id === "flow" ? fitHeight() : undefined) : {
+    result = state.products.length || (state.intro && spec.id !== "flow")
+      ? spec.draw(width,state,inspected,spec.id === "flow" ? fitHeight() : undefined) : {
       plot:'<div class="empty-notice" role="status"><p>Please select at least one item.</p><span>Pick a preset above, or open Edit items.</span></div>',
       legend:"", detail:"",
       table:() => "<p>Choose products to see estimates.</p>",
@@ -563,21 +660,20 @@ function mountChart(container, spec, model) {
     plot.html(result.plot);
     // A chart can run its own entrance (the life-cycle dot); everything else morphs from the last frame.
     if (result.animate) result.animate(plot.node(), reduceMotion);
-    else morph(before, plot.node(), scrubbing ? 260 : timer === null ? 420 : Math.min(tick * .9, 700));
+    else if (!state.intro) morph(before, plot.node(), scrubbing ? 260 : timer === null ? 420 : Math.min(tick * .9, 700));
     legend.html(result.legend || "").property("hidden",!result.legend);
     detail.attr("aria-live",announce ? "polite" : "off");
     if (detail.text() !== result.detail) detail.text(result.detail);
     showTable();
   }
-  // Plot height that keeps title, controls, plot and readout on one screen below the sticky item bar.
+  // Plot height that keeps title, controls, plot and readout in the viewport.
   function fitHeight() {
     const box = getComputedStyle(section.node());
     const wrap = toolbarWrap.node();
     const target = getComputedStyle(wrap).getPropertyValue("--open").trim() === "0" ? 0 : toolbarInner.node().scrollHeight;
     const chrome = section.node().offsetHeight - parseFloat(box.paddingTop) - parseFloat(box.paddingBottom)
       - plot.node().offsetHeight - wrap.offsetHeight + target;
-    const bar = document.querySelector("#items-bar")?.offsetHeight ?? 0;
-    return innerHeight - bar - chrome - 32;
+    return innerHeight - chrome - (box.position === "sticky" ? 64 : 32);
   }
   function pause() {
     clearInterval(timer);
@@ -611,7 +707,6 @@ function mountChart(container, spec, model) {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && timer !== null) { pause(); draw(false); }
   });
-  spec.refit = () => draw(false);
   // Scroll steps set filters directly; a product that isn't selected falls back to "any".
   spec.apply = ({inspected: highlight, ...patch}) => {
     pause();

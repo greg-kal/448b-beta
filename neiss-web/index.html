@@ -6,42 +6,39 @@
     <meta name="color-scheme" content="light dark">
     <meta name="theme-color" content="#eef1ee">
     <meta name="theme-color" content="#171b1a" media="(prefers-color-scheme: dark)">
-    <title>The grey wave · NEISS</title>
+    <title>From trampolines to floors · NEISS</title>
     <link rel="stylesheet" href="./styles.css">
     <script defer src="./assets/app.js"></script>
   </head>
   <body>
     <main id="app">
-      <header class="hero">
-        <h1 class="hero-title">
-          <span class="line"><span>The grey</span></span>
-          <span class="line"><span>wave</span></span>
-        </h1>
-        <p class="hero-dek">More of America’s product-associated ER visits now involve older adults, and the floor shows how far that shift has gone.</p>
-        <a class="hero-cue" href="#story">Read the story</a>
+      <header class="hero" aria-labelledby="hero-title">
+        <div class="hero-stage">
+          <div class="hero-phase">
+            <h1 class="hero-title" id="hero-title">From trampolines to floors</h1>
+            <p class="hero-copy">Tracking injuries throughout the American life</p>
+          </div>
+          <div class="hero-phase">
+            <p class="hero-copy">More of America’s product-associated ER visits now involve older adults. Floors, as tracked by the Consumer Product Safety Commission (CPSC), contribute a huge number to this tally.</p>
+          </div>
+          <div class="hero-phase">
+            <p class="hero-copy">In 2006, adults 75 and older accounted for 8.4% of U.S. product-associated ER visits. By 2025, their share had risen to 17.9%. That year alone, floors were associated with 1,241,569 visits among those adults.</p>
+            <p class="hero-copy">Over the same period, product-associated ER visits fell by 21% among teens ages 13–17.</p>
+          </div>
+          <div class="hero-phase">
+            <p class="hero-copy">Who gets hurt by everyday products, and how has that changed?</p>
+          </div>
+        </div>
       </header>
 
       <p id="loading" class="loading" role="status">Loading injury data…</p>
 
       <div id="explorer" hidden>
-        <article class="story" id="story">
-          <div class="segment">
-            <p class="lede">In 2006, adults 75 and older accounted for 8.4% of U.S. product-associated ER visits. By 2025, their share had risen to 17.9%. That year alone, floors were associated with 1,241,569 visits among those adults.</p>
-            <p><strong>Who gets hurt by everyday products, and how has that changed?</strong></p>
-          </div>
+        <div id="story" tabindex="-1"></div>
 
-          <div class="segment"><p><span class="preset-story" data-preset-story aria-live="polite">Football and trampolines stand out among kids and teens. For older adults, start with the floor.</span></p></div>
-          <template data-story="The grey wave">Football and trampolines stand out among kids and teens. For older adults, start with the floor.</template>
-          <template data-story="Story picks">Soccer-associated visits peak in the teenage years. Switch presets or choose your own items to compare the age patterns.</template>
-          <template data-story="Around the house">Floor-associated visits are common in early childhood and peak among the oldest adults.</template>
-          <template data-story="Team sports">Football and baseball stand out in the teenage years. Golf peaks later.</template>
-          <template data-story="Wheels &amp; motors">Scooter-associated visits are concentrated in childhood, while powered scooters stand out among young adults.</template>
-          <template data-story="Kids at play">Swings and trampolines stand out in school-age childhood.</template>
-          <template data-story="Kitchen &amp; sharp">Countertops stand out in early childhood. Knives are more prominent in adulthood.</template>
-        </article>
-
-        <section class="picker" id="items-bar" aria-label="Items shown in every chart">
-          <div class="picker-bar">
+        <aside class="picker" id="items-bar" aria-label="Items shown in every chart">
+          <button class="picker-trigger" type="button" aria-controls="items-panel" aria-expanded="false">Categories</button>
+          <div class="picker-panel" id="items-panel" data-lenis-prevent inert>
             <div class="presets" role="group" aria-label="Item presets" data-presets></div>
             <details class="item-picker" id="items">
               <summary><span>Edit items</span> <span data-item-count></span></summary>
@@ -59,9 +56,9 @@
                 </div>
               </div>
             </details>
+            <p class="selection-status" data-selection-status role="status"></p>
           </div>
-          <p class="selection-status" data-selection-status role="status"></p>
-        </section>
+        </aside>
 
         <div id="charts"></div>
 
@@ -70,7 +67,7 @@
           <p>Ladder-associated visits become more prominent in middle age.</p>
           <p>Rugs are most prominent at the youngest and oldest ends of the chart.</p>
           <p>The age at which visits peak depends on the object.</p>
-          <template data-life="The grey wave"><p>The floor appears often in early childhood. Its share dips in the teenage years, then climbs to 42.0% of visits among the oldest adults.</p><p>Toilets tell a quieter version of the same story. Their share of visits rises across adulthood.</p><p>Football has a different age profile. Its share peaks in the teenage years, around the same time the floor reaches its low point.</p><p>What brings older adults to the ER when the floor is involved?</p></template>
+          <template data-life="The grey wave"><p>Floors stand out in early childhood and reach their highest share among the oldest adults.</p><p>Toilets echo the same story. Their share of visits rises across adulthood.</p><p>Football-related injuries peak in the teenage years. Floors reach a low point for the same age group.</p><p>What brings older adults to the ER when the floor is involved?</p></template>
           <template data-life="Around the house"><p>Floors stand out in early childhood and reach their highest share among the oldest adults.</p><p>Tables account for their largest share in early childhood.</p><p>Toilet-associated visits account for a growing share across adulthood.</p></template>
           <template data-life="Team sports"><p>Football-associated visits peak in the teenage years.</p><p>Baseball is also most prominent in childhood and adolescence.</p><p>Golf stands out later in life, after the peaks for football and baseball.</p></template>
           <template data-life="Wheels &amp; motors"><p>Scooters of unspecified type are most prominent among school-age children.</p><p>Powered scooters reach their highest share among young adults.</p><p>Bicycle-associated visits span childhood and adulthood.</p></template>
@@ -84,7 +81,7 @@
           <p>Head and face injuries account for a wide band for several household products.</p>
           <p>Soccer-associated visits span the body, with routes to both the upper and lower limbs.</p>
           <p>Follow knife-associated visits from wrist and hand injuries to cuts.</p>
-          <template data-scrolly="The grey wave"><p>Start with head and face injuries. The floor-associated route to an internal injury diagnosis represents 876,067 estimated visits among the oldest adults.</p><p>The route through the torso and neck to fractures represents 548,083 estimated visits. This body region includes the lower trunk, where NEISS records hip injuries.</p><p>Both paths start at the floor. The full chart shows where the other products in this age group lead.</p></template>
+          <template data-scrolly="The grey wave"><p>Start with head and face injuries. The floor-associated route to an internal injury diagnosis represents 876,067 estimated visits among the oldest adults.</p><p>The route through the torso and neck to fractures represents 548,083 estimated visits. This body region includes the lower trunk, where NEISS records hip injuries.</p><p>Both paths start at the floor. The full chart lets you compare how the injuries recorded for older adults vary across products.</p></template>
           <template data-scrolly="Around the house"><p>Head and face injuries form wide bands for household products.</p><p>Stairs connect to injuries across several body regions.</p><p>Follow table-associated visits from head and face injuries to cuts.</p></template>
           <template data-scrolly="Team sports"><p>Ankle and foot injuries are prominent across the selected sports.</p><p>Football-associated visits reach both head and limb injuries.</p><p>Follow basketball-associated visits from ankle and foot injuries to sprains and strains.</p></template>
           <template data-scrolly="Wheels &amp; motors"><p>Head and face injuries stand out across the selected rides.</p><p>Skateboard-associated visits connect to injuries across the body.</p><p>Follow the shoulder and arm fracture route for the selected motorized ride.</p></template>
@@ -93,11 +90,10 @@
         </article>
 
         <article class="story story-inline" id="scatter-copy">
-          <p class="lede segment">What happens after the ER visit also varies by age. In 2025, 32.9% of product-associated visits among adults 75 and older ended in a hospital admission or transfer.</p>
-          <div class="segment">
-            <p>That share was 20.0% at ages 55–74 and 1.4% at ages 5–12. When a floor was involved, it reached 41.7% among the oldest adults.</p>
-            <p>Across all ages, toilets, recliners, and floors were among the highest for products with at least 20,000 visits, at 33.0%, 30.9%, and 29.0% respectively. Knives and basketball were much lower, at 1.7% and 1.9%.</p>
-          </div>
+          <p class="lede">What happens after the ER visit also varies by age.</p>
+          <p>In 2025, 32.9% of product-associated visits among adults 75 and older ended in a hospital admission or transfer.</p>
+          <p>That share was 20.0% at ages 55–74 and 1.4% at ages 5–12. When a floor was involved, it reached 41.7% among the oldest adults.</p>
+          <p>Across all ages, toilets, recliners, and floors were among the highest for products with at least 20,000 visits each (33.0%, 30.9%, and 29.0% respectively). Knives and basketball, for example, were much lower, at 1.7% and 1.9%.</p>
         </article>
 
         <article class="story story-inline">

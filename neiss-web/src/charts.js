@@ -37,6 +37,11 @@ export function makeExplorer(D) {
   const seriesColors = [1, 2, 3, 4, 5, 6, 2, 3, 4];
   const color = (i) =>
     `var(--viz-series-${seriesColors[i % seriesColors.length]}, var(--primary))`;
+  // Assign the default products first so their hues are spaced apart, then keep each assignment across filters.
+  const flowColors = new Map([...new Set([...defaults, ...all])].map((p, i) => {
+    const hue = ((250 + i * 137.508) % 360).toFixed(2);
+    return [p, i === 0 ? color(p) : `light-dark(oklch(49% .14 ${hue}), oklch(76% .14 ${hue}))`];
+  }));
   const eligible = (n, w) => n >= 20 && w >= 1200;
   const adequate = (record) => eligible(record[0], record[1]);
   const show = (record, format) =>
@@ -399,7 +404,8 @@ export function makeExplorer(D) {
               : inspected
                 ? 0.2
                 : guided ? 0.66 : 0.32;
-          const bandColor = guided ? color(s.storyRoutes[0][0]) : i ? "var(--viz-series-2, var(--primary))" : color(a);
+          const bandColor = i === 0 ? flowColors.get(a)
+            : guided ? flowColors.get(s.storyRoutes[0][0]) : "var(--viz-series-2, var(--primary))";
           ribbons += `<path d="M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}" fill="none" stroke="${bandColor}" stroke-width="${thick}" opacity="${opacity}" class="cursor-interaction" data-mark="link:${mark}" ${i && pair ? "" : tooltip(text)}/>`;
         }
       });
@@ -418,7 +424,7 @@ export function makeExplorer(D) {
           if (chosen) description = guided
             ? `${shortProduct(p, 24)} → ${D.body[b]} → ${D.diagnosis[d]} · ${num(v)} estimated visits`
             : text;
-          ribbons += `<path d="M${x1},${top1 + thick / 2} C${mid},${top1 + thick / 2} ${mid},${top2 + thick / 2} ${x2},${top2 + thick / 2}" fill="none" stroke="${color(p)}" stroke-width="${Math.max(1.5, thick)}" opacity="${route === null || chosen ? 0.9 : 0.16}" class="cursor-interaction" data-mark="link:r-${p}-${b}-${d}" ${tooltip(text)}/>`;
+          ribbons += `<path d="M${x1},${top1 + thick / 2} C${mid},${top1 + thick / 2} ${mid},${top2 + thick / 2} ${x2},${top2 + thick / 2}" fill="none" stroke="${flowColors.get(p)}" stroke-width="${Math.max(1.5, thick)}" opacity="${route === null || chosen ? 0.9 : 0.16}" class="cursor-interaction" data-mark="link:r-${p}-${b}-${d}" ${tooltip(text)}/>`;
         }
         if (route === null)
           description = `${D.products[p]} → ${D.body[b]} · ${num(pairTotal)} estimated visits. Select a stream on the right to follow one diagnosis.`;
@@ -436,7 +442,7 @@ export function makeExplorer(D) {
                 : names[i][k];
           const tip = `${names[i][k]} · ${num(node.n)} estimated product–visit associations shown`;
           marks +=
-            `<rect x="${x}" y="${y}" width="${nodeW}" height="${h}" rx="1" fill="${i === 0 ? color(k) : "var(--foreground)"}" class="cursor-interaction" data-mark="${["focus", "body", "diagnosis"][i]}:${s.focus === k && i === 0 ? -1 : k}" ${tooltip(tip)}/>` +
+            `<rect x="${x}" y="${y}" width="${nodeW}" height="${h}" rx="1" fill="${i === 0 ? flowColors.get(k) : "var(--foreground)"}" class="cursor-interaction" data-mark="${["focus", "body", "diagnosis"][i]}:${s.focus === k && i === 0 ? -1 : k}" ${tooltip(tip)}/>` +
             label(
               i === 0 ? x - 4 : i === 1 ? x + nodeW / 2 : x + nodeW + 4,
               y + h / 2 + 4,
@@ -456,7 +462,7 @@ export function makeExplorer(D) {
           w,
           height,
           `Product to body region to diagnosis, ${periods[s.frame]}, ${D.ages[s.age]}. ${description}. The table lists complete routes.`,
-          heads + ribbons + marks,
+          heads + (s.intro ? "" : ribbons) + marks,
         ),
         detail: description,
         table: data,
@@ -515,6 +521,7 @@ export function makeExplorer(D) {
         "Estimated visits",
         "Share admitted or transferred",
       );
+      if (s.intro) return {plot: svg(w, h, "Visit volume and admission scatterplot axes", marks), detail: ""};
       const plotted = entries.filter(([, r]) => valid(r));
       const points = plotted.map(([p, r]) => [
         p,
@@ -604,7 +611,7 @@ export function makeExplorer(D) {
   charts.unshift({
     id: "life",
     title: "The life cycle of a product",
-    note: "Each line follows a product from the youngest age group to the oldest. Its height is the product’s share of all emergency department visits for people that age, or its estimated visits.",
+    note: "Share of emergency department visits in a single year by age group. Use Show to switch to estimated visit counts.",
     frames: yearOptions,
     frameLabel: "Year",
     defaults: { metric: "share", inspect: defaults[0], trace: null },
@@ -670,6 +677,7 @@ export function makeExplorer(D) {
       ages.forEach((age, i) => {
         marks += label(x(i), bottom + 20, age, "middle", "text-small");
       });
+      if (s.intro) return {plot: svg(w, h, "Product life-cycle chart axes", marks), detail: ""};
       const path = (pts) =>
         pts
           .map((d, k) => `${k ? "L" : "M"}${d.x.toFixed(1)},${d.y.toFixed(1)}`)

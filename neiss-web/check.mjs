@@ -12,6 +12,16 @@ for (const spec of model.charts) {
   const {plot} = spec.draw(width, state);
   assert(plot.startsWith("<svg"), `${spec.id} drew no SVG`);
   for (const [, cx] of plot.matchAll(/<circle cx="([-\d.]+)"/g)) assert(+cx >= 0 && +cx <= width, `${spec.id} dot off-canvas at x=${cx}`);
+  const intro = spec.draw(width, {...state, intro: true}).plot;
+  if (spec.id === "flow") {
+    assert.match(intro, /data-mark="body:/);
+    for (const heading of ["Product", "Body region", "Diagnosis"]) assert(intro.includes(`>${heading}</text>`));
+    assert.doesNotMatch(intro, /data-mark="link:/);
+  } else {
+    assert.match(intro, /class="gridline"/);
+    assert.equal([...intro.matchAll(/axis-label/g)].length, 2, `${spec.id} should label both axes before the data reveal`);
+    assert.doesNotMatch(intro, /<(circle|path)\b/);
+  }
 }
 // Flow height is fixed per filter set (no page jump while scrubbing) and grows with the selection.
 const flow = model.charts.find(c => c.id === "flow");
@@ -24,6 +34,13 @@ const fitted = +flow.draw(width, {...flow.defaults, products: model.all.slice(0,
 assert.equal(fitted, 420, `flow ignored the viewport fit (got ${fitted}px)`);
 const compactFlow = flow.draw(312, {...flow.defaults, products: model.all, frame: 3}, undefined, 260).plot;
 assert(!/(?:height|stroke-width)="-/.test(compactFlow), "flow nodes and bands need positive dimensions in a short viewport");
+const productColors = new Map([...compactFlow.matchAll(/<rect[^>]+fill="([^"]+)"[^>]+data-mark="focus:(\d+)"/g)]
+  .map(([, fill, product]) => [product, fill]));
+assert(productColors.size > 6, "color check should cover more products than the shared palette");
+assert.equal(new Set(productColors.values()).size, productColors.size, "flow products should have unique colors");
+for (const [, stroke, product] of compactFlow.matchAll(/<path[^>]+stroke="([^"]+)"[^>]+data-mark="link:0-(\d+)-/g)) {
+  assert.equal(stroke, productColors.get(product), "outgoing bands should use the product color");
+}
 // Drill-down: a product → body pair lights its routes on the right; a route isolates one of them.
 const base = {...flow.defaults, products: model.defaults, frame: 3};
 const firstPair = flow.draw(width, base).plot.match(/data-mark="link:0-(\d+)-(\d+)"/);
