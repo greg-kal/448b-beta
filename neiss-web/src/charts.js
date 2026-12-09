@@ -1,8 +1,11 @@
 import { scaleLinear, scaleLog, select as d3select, easeCubicInOut } from "d3";
 
+export const greyWaveCodes = [1807, 1842, 4076, 649, 611, 4074, 670, 676, 1211, 1233];
+const scatterLabels = new Map([[649, "Toilets"], [1807, "Floors"], [670, "Recliners"], [464, "Knives"], [1205, "Basketball"]]);
+
 export function makeExplorer(D) {
   const empty = [-1, 0, 0, 0];
-  const defaults = [1807, 1842, 4076, 4074, 5040, 1205, 1211, 1267, 464]
+  const defaults = greyWaveCodes
     .map((code) => D.codes.indexOf(code))
     .filter((i) => i >= 0);
   D.series = D.series.map((year) =>
@@ -438,7 +441,7 @@ export function makeExplorer(D) {
           detail: "No routes meet the display thresholds for this selection.",
         };
       const top = 38,
-        gap = 21,
+        preferredGap = 21,
         nodeW = 8,
         thinnest = 5,
         tallest = 1600;
@@ -453,12 +456,12 @@ export function makeExplorer(D) {
         }
         if (!sum) return 0;
         const fixed =
-          top + 14 + (Math.max(...sums.map((m) => m.size)) - 1) * gap;
+          top + 14 + (Math.max(...sums.map((m) => m.size)) - 1) * preferredGap;
         const smallest = Math.min(...sums.flatMap((m) => [...m.values()]));
         return (
           fixed +
           Math.max(
-            Math.max(365, top + 100 + widest * gap) - fixed,
+            Math.max(365, top + 100 + widest * preferredGap) - fixed,
             (sum * thinnest) / smallest,
           )
         );
@@ -471,7 +474,10 @@ export function makeExplorer(D) {
           Math.min(tallest, fit, Math.max(...periods.map((_, f) => needed(f)))),
         ),
       );
-      const scale = (height - top - 14 - (widest - 1) * gap) / overall;
+      const room = height - top - 14;
+      // Leave room for the bands even when a large selection must fit a short viewport.
+      const gap = Math.min(preferredGap, (room * 2) / (3 * Math.max(1, widest - 1)));
+      const scale = (room - (widest - 1) * gap) / overall;
       const left = w < 475 ? 72 : 94,
         right = w < 475 ? 113 : 130;
       const xs = [left, (left + w - right) / 2, w - right];
@@ -691,40 +697,37 @@ export function makeExplorer(D) {
         const tip = `${D.products[p]} · ${num(r[1])} estimated visits · ${pct(percent(r[3], r[1]))} admitted or transferred`;
         marks += `<circle cx="${cx}" cy="${cy}" r="${active ? 7 : 5}" fill="${color(p)}" ${active ? 'stroke="var(--foreground)" stroke-width="1.5"' : ""} class="cursor-interaction" ${tooltip(tip)} data-mark="inspect:${p}"/>`;
       }
-      for (const [p, r, cx, cy] of [...points].sort(
+      for (const [p, , cx, cy] of points.filter(([p]) => scatterLabels.has(D.codes[p])).sort(
         (a, b) =>
           (b[0] === s.inspect) - (a[0] === s.inspect) || b[1][1] - a[1][1],
       )) {
-        const name = shortProduct(p, w < 480 ? 14 : 26);
-        const width = 7.5 * name.length;
-        for (const offset of [-9, 17, -22]) {
-          const start = cx + width + 10 < w ? cx + 9 : cx - 9 - width;
-          const yy = cy + offset;
-          if (
-            start < 0 ||
-            yy < 27 ||
-            yy > bottom - 5 ||
-            textBox.some(
+        const name = scatterLabels.get(D.codes[p]);
+        const width = 8 * name.length;
+        const start = cx + width + 9 <= w - right ? cx + 9 : cx - 9 - width;
+        if (start < left || start + width > w - right) continue;
+        const positions = [-9, 17, -23, 31, -37, 45]
+          .map(offset => cy + offset)
+          .filter(yy =>
+            yy >= 37 && yy <= bottom - 5 &&
+            !textBox.some(
               ([tx, ty, tw]) =>
                 Math.abs(yy - ty) < 14 && start < tx + tw && start + width > tx,
-            )
-          )
-            continue;
-          if (
-            points.some(
+            ),
+          );
+        // In a dense selection, keep the label even if every available position crosses a dot.
+        const yy = positions.find(yy =>
+            !points.some(
               ([q, , xx, y0]) =>
                 q !== p &&
                 xx >= start - 5 &&
                 xx <= start + width + 5 &&
                 y0 >= yy - 12 &&
                 y0 <= yy + 2,
-            )
-          )
-            continue;
-          textBox.push([start, yy, width]);
-          marks += label(start, yy, name, "start", "text-small flow-label");
-          break;
-        }
+            ),
+          ) ?? positions[0];
+        if (yy === undefined) continue;
+        textBox.push([start, yy, width]);
+        marks += label(start, yy, name, "start", "text-small flow-label scatter-label", `data-mark="label:${p}"`);
       }
       const withheld = entries.length - plotted.length;
       const detail = selected
@@ -766,7 +769,7 @@ export function makeExplorer(D) {
   charts.push({
     id: "trend",
     title: "Twenty years of change",
-    note: "Annual estimates, 2006–2025. A third product field became available in 2019. Gaps indicate unavailable estimates.",
+    note: "Annual estimates by product. Gaps indicate unavailable estimates.",
     frames: yearOptions,
     frameLabel: "Inspect through year",
     defaults: { age: 0, metric: "count" },
@@ -867,7 +870,9 @@ export function makeExplorer(D) {
           marks,
         ),
         detail,
-        legend,
+        legend: (s.age === 7
+          ? `<p class="text-small">All 75+ visits: ${(D.totals[0][s.age] / 1e6).toFixed(1)}M in ${years[0]} → ${(D.totals.at(-1)[s.age] / 1e6).toFixed(1)}M in ${years.at(-1)}.</p>`
+          : "") + legend,
         table: () =>
           s.products.length <= 15
             ? table(

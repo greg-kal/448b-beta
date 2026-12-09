@@ -1,4 +1,4 @@
-// Smoke check: every chart draws, and scatter dots land inside the plot. Run: npm run check
+// Smoke check: every chart draws, and scatter dots and labels stay in bounds. Run: npm run check
 import assert from "node:assert";
 import zlib from "node:zlib";
 import catalog from "./src/catalog.js";
@@ -23,6 +23,8 @@ assert.equal(storyPicks.size, 1, `flow height changes across periods: ${[...stor
 assert([...flowHeight(model.all.slice(0, 60))][0] >= [...storyPicks][0], "flow did not grow for a larger selection");
 const fitted = +flow.draw(width, {...flow.defaults, products: model.all.slice(0, 60), frame: 3}, undefined, 420).plot.match(/height="(\d+)"/)[1];
 assert.equal(fitted, 420, `flow ignored the viewport fit (got ${fitted}px)`);
+const compactFlow = flow.draw(312, {...flow.defaults, products: model.all, frame: 3}, undefined, 260).plot;
+assert(!/(?:height|stroke-width)="-/.test(compactFlow), "flow nodes and bands need positive dimensions in a short viewport");
 // Drill-down: a product → body pair lights its routes on the right; a route isolates one of them.
 const base = {...flow.defaults, products: model.defaults, frame: 3};
 const firstPair = flow.draw(width, base).plot.match(/data-mark="link:0-(\d+)-(\d+)"/);
@@ -40,4 +42,23 @@ const heat = model.charts.find(c => c.id === "heat");
 const heatPlot = heat.draw(width, {...heat.defaults, products: model.defaults, frame: 19}).plot;
 assert(heatPlot.includes(">Stairs</tspan>") && !heatPlot.includes("…"), "heatmap rows should show concise names without ellipses");
 assert.equal(model.all.length, 616, `picker should list the 616 items with publishable estimates, got ${model.all.length}`);
+
+// Check the editorial scatter labels with the default selection and with both contrasts added.
+const scatter = model.charts.find(c => c.id === "scatter");
+const contrasts = [464, 1205].map(code => model.codes.indexOf(code));
+for (const w of [360, 900]) {
+  for (const scale of ["log", "linear"]) {
+    for (const products of [model.defaults, [...model.defaults, ...contrasts], model.all]) {
+      const {plot} = scatter.draw(w, {...scatter.defaults, scale, products, frame: 19});
+      const labels = [...plot.matchAll(/<text x="([\d.]+)" y="([\d.]+)" [^>]*class="[^"]*scatter-label"[^>]*>([^<]+)<\/text>/g)];
+      assert.deepEqual(labels.map(label => label[3]).sort(),
+        products === model.defaults ? ["Floors", "Recliners", "Toilets"] : ["Basketball", "Floors", "Knives", "Recliners", "Toilets"],
+        `unexpected scatter labels at ${w}px on the ${scale} scale`);
+      for (const [, x, y, name] of labels) {
+        assert(+x >= 47 && +x + 8 * name.length <= w - 35 && +y - 12 >= 25 && +y <= 269,
+          `${name} label off-plot at ${w}px on the ${scale} scale`);
+      }
+    }
+  }
+}
 console.log("ok");

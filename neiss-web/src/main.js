@@ -1,6 +1,6 @@
 import {select, easeCubicOut} from "d3";
 import encodedCatalog from "./catalog.js";
-import {makeExplorer} from "./charts.js";
+import {greyWaveCodes, makeExplorer} from "./charts.js";
 import Lenis from "lenis";
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -8,6 +8,7 @@ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (!reduceMotion) new Lenis({autoRaf: true, anchors: true, duration: 1.1});
 
 const presets = [
+  ["The grey wave", greyWaveCodes],
   ["Story picks", [1807,1842,4076,4074,5040,1205,1211,1267,464]],
   ["Around the house", [1807,1842,4076,4074,611,4057,1893,679,649,1884]],
   ["Team sports", [1205,1211,1267,5041,1266,5034,1270,1212]],
@@ -17,6 +18,20 @@ const presets = [
 ];
 
 const storageKey = "neiss-web-selected-codes";
+const copyTimers = new WeakMap();
+
+function swapCopy(element, html) {
+  clearTimeout(copyTimers.get(element));
+  if (html === undefined || element.innerHTML === html) {
+    element.classList.remove("is-swapping");
+    return;
+  }
+  element.classList.add("is-swapping");
+  copyTimers.set(element, setTimeout(() => {
+    element.innerHTML = html;
+    element.classList.remove("is-swapping");
+  }, reduceMotion ? 0 : 180));
+}
 
 function savedCodes() {
   try {
@@ -35,14 +50,14 @@ async function startExplorer() {
   let selected = new Set(saved ? model.all.filter(p => saved.includes(model.codes[p])) : model.defaults);
   const explorer = select("#explorer").property("hidden", false);
   const updates = model.charts.map(spec => mountChart(explorer.select("#charts"), spec, model));
+  const trend = model.charts.find(spec => spec.id === "trend");
   const setLifePreset = mountLifeStory(model);
   const setScrollyPreset = mountFlowStory(model);
-  // Two item bars share one selection: the first pins over views 1–2, a synced copy over views 3–4.
   const bars = groupCharts();
   function updateProducts() {
     const products = [...selected];
     explorer.selectAll("[data-item-count]").text(`(${products.length})`);
-    explorer.selectAll("[data-selection-status]").text(`${products.length} of ${model.all.length} items selected across all four views.`);
+    explorer.selectAll("[data-selection-status]").text(`${products.length} of ${model.all.length} items selected across all charts.`);
     updates.forEach(update => update(products));
   }
   const presetSets = presets.map(([name, codes]) => [name, codes.map(code => model.codes.indexOf(code)).filter(p => p >= 0)]);
@@ -56,6 +71,7 @@ async function startExplorer() {
       const picker = this.closest(".picker").querySelector(".item-picker");
       picker.open = !picker.open;
     });
+  let greyWave = false;
   const syncPresets = () => {
     let matched = false;
     presetButtons.attr("aria-pressed", ([, products]) => {
@@ -66,16 +82,18 @@ async function startExplorer() {
     customButtons.attr("aria-pressed", !matched && selected.size > 0);
     // The age story swaps to the active preset's story; Story picks and custom selections keep the soccer story.
     const active = presetSets.find(([, products]) => products.length === selected.size && products.every(p => selected.has(p)))?.[0];
+    const nextGreyWave = active === "The grey wave";
+    if (nextGreyWave !== greyWave) {
+      greyWave = nextGreyWave;
+      trend.apply({age: greyWave ? 7 : 0});
+    }
     setScrollyPreset(active);
     setLifePreset(active);
     const story = document.querySelector("[data-preset-story]");
     const html = document.querySelector(`template[data-story="${active}"]`)?.innerHTML ?? defaultStory;
-    if (story.innerHTML !== html) {
-      story.classList.add("is-swapping");
-      setTimeout(() => { story.innerHTML = html; story.classList.remove("is-swapping"); }, reduceMotion ? 0 : 180);
-    }
+    swapCopy(story, html);
   };
-  const defaultStory = document.querySelector("[data-preset-story]").innerHTML;
+  const defaultStory = document.querySelector('template[data-story="Story picks"]').innerHTML;
   const refreshers = bars.map(bar => mountPicker(select(bar.querySelector(".item-picker")), model, () => selected, setSelected));
   function setSelected(next) {
     selected = next;
@@ -94,7 +112,7 @@ async function startExplorer() {
   mountTooltip(explorer);
 }
 
-// Views 1–2 and 3–4 each get their own group, headed by an item bar, so each bar pins only over its views.
+// Both chart groups share the same item selection and get their own sticky item bar.
 function groupCharts() {
   const charts = document.querySelector("#charts");
   const first = document.querySelector("#items-bar");
@@ -104,10 +122,9 @@ function groupCharts() {
   const groupA = document.createElement("div");
   const groupB = document.createElement("div");
   groupA.className = groupB.className = "chart-group";
-  const scatter = charts.querySelector('[data-view="scatter"]');
-  const later = [scatter, ...charts.querySelectorAll('[data-view="trend"]')];
-  groupA.append(first, ...[...charts.children].filter(el => !later.includes(el)));
-  groupB.append(second, ...later);
+  const view = id => charts.querySelector(`[data-view="${id}"]`);
+  groupA.append(first, view("heat"), view("life").closest(".scrolly"));
+  groupB.append(second, view("trend"), view("scatter"), view("flow").closest(".scrolly"));
   charts.append(groupA, groupB);
   return [first, second];
 }
@@ -164,6 +181,7 @@ function mountLifeStory(model) {
   const spec = model.charts.find(chart => chart.id === "life");
   const product = code => model.codes.indexOf(code);
   const casts = {
+    "The grey wave":     [1807, 649, 1211],
     "Story picks":      [679, 4078, 676],   // sofas, ladders, rugs
     "Around the house": [1807, 4057, 649],  // floors, tables, toilets
     "Team sports":      [1211, 5041, 1212], // football, baseball, golf
@@ -202,9 +220,7 @@ function mountLifeStory(model) {
       const html = next === "Story picks" ? originals[i] : templates.get(next)[i];
       // A version without a closing paragraph hides that step (and the all-lines view that goes with it).
       p.hidden = html === undefined;
-      if (html === undefined || p.innerHTML === html) return;
-      p.classList.add("is-swapping");
-      setTimeout(() => { p.innerHTML = html; p.classList.remove("is-swapping"); }, reduceMotion ? 0 : 180);
+      swapCopy(p, html);
     });
     if (!story.done) {
       spec.setStory(cast());
@@ -222,6 +238,7 @@ function mountFlowStory(model) {
   // diagnosis stream exactly as if it had been clicked.
   const all = {};
   const plans = {
+    "The grey wave":     [all, {route: [1807, 0, 5]}, {route: [1807, 1, 0]}, {focus: 1807}],
     "Story picks":      [all, {body: 0}, {focus: 1267}, {route: [464, 3, 2]}],
     "Around the house": [all, {body: 0}, {focus: 1842}, {route: [4057, 0, 2]}],
     "Team sports":      [all, {body: 5}, {focus: 1211}, {route: [1205, 5, 1]}],
@@ -237,7 +254,8 @@ function mountFlowStory(model) {
   const templates = new Map([...copy.querySelectorAll("template[data-scrolly]")].map(t =>
     [t.dataset.scrolly, [...t.content.querySelectorAll("p")].map(p => p.innerHTML)]));
   let plan = plans["Story picks"];
-  const show = index => spec.apply({...toPatch(plan[index]), frame: spec.frames.length - 1});
+  let age = 0;
+  const show = index => spec.apply({age, ...toPatch(plan[index]), frame: spec.frames.length - 1});
   const story = scrollStory({copy, chart: document.querySelector('[data-view="flow"]'), onStep: show, onDone: () => spec.refit()});
   const originals = story.paragraphs.map(p => p.innerHTML);
   // A preset swaps paragraphs 2–4 for that set's copy (Story picks and custom selections keep the
@@ -245,14 +263,15 @@ function mountFlowStory(model) {
   return name => {
     const next = templates.has(name) ? name : "Story picks";
     if (plan === plans[next]) return;
+    const previousAge = age;
+    age = next === "The grey wave" ? 7 : 0;
     plan = plans[next];
     story.paragraphs.slice(1).forEach((p, i) => {
       const html = next === "Story picks" ? originals[i + 1] : templates.get(next)[i];
-      if (p.innerHTML === html) return;
-      p.classList.add("is-swapping");
-      setTimeout(() => { p.innerHTML = html; p.classList.remove("is-swapping"); }, reduceMotion ? 0 : 180);
+      swapCopy(p, html);
     });
     if (story.wide.matches && !story.done && story.active >= 0) show(story.active);
+    else if (age !== previousAge) show(0);
   };
 }
 
@@ -380,6 +399,8 @@ function mountChart(container, spec, model) {
   const section = container.append("section").attr("class","chart").attr("data-view",spec.id)
     .attr("aria-labelledby",`${spec.id}-title`);
   section.append("h2").attr("id",`${spec.id}-title`).text(spec.title);
+  const copy = document.querySelector(`template[data-chart-copy="${spec.id}"]`);
+  if (copy) section.node().append(copy.content.cloneNode(true));
   section.append("p").attr("class","view-note").text(spec.note);
   const state = {
     ...spec.defaults, products: [], frame: spec.frames.length - 1,
