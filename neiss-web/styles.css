@@ -114,7 +114,8 @@ em { font-style: normal; color: var(--accent-ink); }
 }
 .questions li::before { content: counter(q); font-family: var(--serif); font-size: 1.5em; line-height: 1; color: var(--accent-ink); }
 .story-inline { padding-block: clamp(56px, 9vw, 110px); }
-#charts > .story-inline { padding-bottom: 0; }
+.chart-group > .story-inline { padding-bottom: 0; }
+.chart-group > .story-inline + .chart { padding-top: clamp(32px, 5vw, 64px); }
 
 /* Explainer */
 .explainer { display: grid; gap: 1.15em; margin-block: 2.4em 1.6em; padding-top: 2.4em; border-top: 1px solid var(--line); }
@@ -154,7 +155,7 @@ em { font-style: normal; color: var(--accent-ink); }
 .empty-notice span { color: var(--ink); opacity: .75; font-size: .95rem; }
 
 
-/* Scrollytelling: the injury paragraphs scroll past a pinned flow chart and drive its state. */
+/* Scrollytelling: each paragraph sets the view of the pinned chart beside it. */
 .scrolly-steps p, .scrolly-steps h2 { max-width: var(--column); margin: 0 auto; font-size: 1.08rem; line-height: 1.75; }
 .scrolly-steps h2 { width: 100%; font-family: var(--serif); font-weight: 500; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.05; letter-spacing: -.01em; }
 @media (min-width: 1100px) {
@@ -163,13 +164,13 @@ em { font-style: normal; color: var(--accent-ink); }
     max-width: calc(1440px + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter);
   }
   /* Bottom room = one screen for the chart to stay pinned, plus time to use it once unlocked. */
-  .scrolly-steps { padding-block: 16px 140svh; }
+  .scrolly-steps { padding-block: 16px 94svh; }
   .scrolly-steps h2 { font-size: clamp(2rem, 3vw, 2.6rem); }
   .scrolly .toolbar { justify-content: flex-start; }
-  .scrolly-steps p { min-height: 75svh; display: flex; align-items: center; opacity: .3; transition: opacity .4s var(--ease-out); }
-  .scrolly-steps p.is-active { opacity: 1; }
+  .scrolly-steps p { min-height: 62svh; display: grid; align-content: center; opacity: .74; transition: opacity .24s var(--ease-out); }
+  .scrolly-steps p.is-active, .scrolly.is-done .scrolly-steps p { opacity: 1; }
   .scrolly-steps p + p { margin-top: 0; }
-  .scrolly > .chart { position: sticky; top: 58px; align-self: start; padding: 16px 0; max-width: none; transition: transform .8s var(--ease-out); }
+  .scrolly > .chart { position: sticky; top: 58px; align-self: start; padding: 16px 0; max-width: none; transition: transform .45s var(--ease-out); }
   /* Story finished: the chart slides to the centre of the screen and unlocks. */
   .scrolly.is-done > .chart { transform: translateX(var(--shift, 0px)); }
   /* While the story drives the chart, its filters, playback and table are folded away; they unfold once it's read. */
@@ -182,19 +183,19 @@ em { font-style: normal; color: var(--accent-ink); }
   .scrolly-steps { display: grid; gap: 1.15em; padding: 0 var(--gutter); }
 }
 
-/* Story segments fade in as they arrive and out as they leave (scroll-driven, no JS). */
+/* A prose beat comes into focus as it arrives and stays readable as it leaves. */
 .segment { display: grid; gap: 1.15em; }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .segment {
-      animation: segment-in linear both, segment-out linear both;
-      animation-timeline: view(), view();
-      animation-range: entry 0% entry 45%, exit 55% exit 100%;
+      animation: segment-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 50%;
     }
+    .segment:focus-within { animation: none; }
   }
 }
-@keyframes segment-in { from { opacity: .08; } }
-@keyframes segment-out { to { opacity: .08; } }
+@keyframes segment-in { from { opacity: .74; } to { opacity: 1; } }
 
 .preset-custom { border-style: dashed; }
 .preset-custom[aria-pressed="true"] { border-style: solid; }
@@ -280,7 +281,6 @@ em { font-style: normal; color: var(--accent-ink); }
 }
 .chart-group > :is(.chart, .scrolly) + .scrolly { display: grid; padding-top: clamp(56px, 8vw, 96px); }
 .chart-group > :is(.chart, .scrolly) + .scrolly::before { grid-column: 1 / -1; }
-.chart-group + .chart-group { margin-top: clamp(40px, 6vw, 72px); }
 .chart > h2 { font-family: var(--serif); font-weight: 500; font-size: clamp(2rem, 3.8vw, 3rem); line-height: 1; letter-spacing: -.015em; text-wrap: balance; }
 .view-note { color: var(--muted-ink); font-size: 1rem; margin-top: -6px; margin-bottom: 12px; }
 .toolbar-wrap {

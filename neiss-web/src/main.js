@@ -4,8 +4,8 @@ import {greyWaveCodes, makeExplorer} from "./charts.js";
 import Lenis from "lenis";
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-// ponytail: Lenis only smooths wheel input; nested scrollers opt out with data-lenis-prevent.
-if (!reduceMotion) new Lenis({autoRaf: true, anchors: true, duration: 1.1});
+// Wheel motion settles quickly; touch, keyboard, and nested scrolling keep their native behavior.
+const lenis = reduceMotion ? null : new Lenis({autoRaf: true, lerp: .14, anchors: {duration: .7}});
 
 const presets = [
   ["The grey wave", greyWaveCodes],
@@ -53,7 +53,7 @@ async function startExplorer() {
   const trend = model.charts.find(spec => spec.id === "trend");
   const setLifePreset = mountLifeStory(model);
   const setScrollyPreset = mountFlowStory(model);
-  const bars = groupCharts();
+  const bar = orderCharts();
   function updateProducts() {
     const products = [...selected];
     explorer.selectAll("[data-item-count]").text(`(${products.length})`);
@@ -67,8 +67,8 @@ async function startExplorer() {
   // "Custom" opens that bar's item picker; it reads as chosen whenever the selection matches no preset.
   const customButtons = explorer.selectAll("[data-presets]").append("button")
     .attr("type","button").attr("class","preset preset-custom").text("Custom")
-    .on("click", function () {
-      const picker = this.closest(".picker").querySelector(".item-picker");
+    .on("click", () => {
+      const picker = bar.querySelector(".item-picker");
       picker.open = !picker.open;
     });
   let greyWave = false;
@@ -94,12 +94,12 @@ async function startExplorer() {
     swapCopy(story, html);
   };
   const defaultStory = document.querySelector('template[data-story="Story picks"]').innerHTML;
-  const refreshers = bars.map(bar => mountPicker(select(bar.querySelector(".item-picker")), model, () => selected, setSelected));
+  const refreshPicker = mountPicker(select(bar.querySelector(".item-picker")), model, () => selected, setSelected);
   function setSelected(next) {
     selected = next;
     updateProducts();
     syncPresets();
-    refreshers.forEach(refresh => refresh());
+    refreshPicker();
     try {
       localStorage.setItem(storageKey, JSON.stringify([...selected].map(p => model.codes[p])));
     } catch {
@@ -109,24 +109,24 @@ async function startExplorer() {
   updateProducts();
   syncPresets();
   select("#loading").property("hidden", true);
+  lenis?.resize(); // The first anchor needs the full page height as soon as the charts mount.
   mountTooltip(explorer);
 }
 
-// Both chart groups share the same item selection and get their own sticky item bar.
-function groupCharts() {
+function orderCharts() {
   const charts = document.querySelector("#charts");
-  const first = document.querySelector("#items-bar");
-  const second = first.cloneNode(true);
-  second.id = "items-bar-2";
-  second.querySelector(".item-picker").id = "items-2";
-  const groupA = document.createElement("div");
-  const groupB = document.createElement("div");
-  groupA.className = groupB.className = "chart-group";
+  const bar = document.querySelector("#items-bar");
+  const group = document.createElement("div");
+  group.className = "chart-group";
   const view = id => charts.querySelector(`[data-view="${id}"]`);
-  groupA.append(first, view("heat"), view("life").closest(".scrolly"));
-  groupB.append(second, view("trend"), view("scatter"), view("flow").closest(".scrolly"));
-  charts.append(groupA, groupB);
-  return [first, second];
+  group.append(
+    bar, view("heat"), view("life").closest(".scrolly"),
+    document.querySelector("#trend-copy"), view("trend"),
+    document.querySelector("#scatter-copy"), view("scatter"),
+    view("flow").closest(".scrolly"),
+  );
+  charts.append(group);
+  return bar;
 }
 
 // A scroll story: the copy's paragraphs scroll past a pinned chart and each one sets the chart's view.
@@ -144,33 +144,44 @@ function scrollStory({copy, chart, onStep, onDone = () => {}}) {
   scrolly.append(steps, chart);
   const wide = matchMedia("(min-width: 1100px)");
   const paragraphs = [...steps.querySelectorAll(":scope > p")];
-  const story = {paragraphs, steps, active: -1, done: null, wide};
-  const observer = new IntersectionObserver(entries => {
-    if (!wide.matches || story.done) return;
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      story.active = paragraphs.indexOf(entry.target);
-      paragraphs.forEach((p, i) => p.classList.toggle("is-active", i === story.active));
-      onStep(story.active);
+  const controls = [...chart.querySelectorAll(".toolbar-wrap, .data")];
+  const story = {paragraphs, active: -1, done: null, wide, refresh};
+  let frame = null;
+  let centredWidth = 0;
+  function refresh() {
+    if (frame === null) frame = requestAnimationFrame(check);
+  }
+  function check() {
+    frame = null;
+    const shown = paragraphs.filter(p => !p.hidden);
+    const lastBottom = shown.at(-1).getBoundingClientRect().bottom;
+    const done = !wide.matches || lastBottom < innerHeight * .32;
+    const readingLine = innerHeight * .52;
+    let active = -1;
+    if (!done && shown[0].getBoundingClientRect().top <= readingLine) {
+      const paragraph = shown.find(p => p.getBoundingClientRect().bottom > readingLine) ?? shown.at(-1);
+      active = paragraphs.indexOf(paragraph);
     }
-  }, {rootMargin: "-45% 0px -45% 0px"});
-  paragraphs.forEach(p => observer.observe(p));
-  function setDone(next) {
-    if (next === story.done) return;
-    story.done = next;
-    if (next) {
+    if (done && wide.matches && (done !== story.done || centredWidth !== innerWidth)) {
       const gap = parseFloat(getComputedStyle(scrolly).columnGap) || 0;
       const centre = steps.getBoundingClientRect().right + gap + chart.offsetWidth / 2;
       chart.style.setProperty("--shift", `${innerWidth / 2 - centre}px`);
-      paragraphs.forEach(p => p.classList.remove("is-active"));
+      centredWidth = innerWidth;
     }
-    scrolly.classList.toggle("is-done", next);
-    onDone(next);
+    if (done !== story.done) {
+      story.done = done;
+      scrolly.classList.toggle("is-done", done);
+      controls.forEach(control => { control.inert = !done; });
+      onDone(done);
+    }
+    if (active === story.active) return;
+    story.active = active;
+    paragraphs.forEach((p, i) => p.classList.toggle("is-active", i === active));
+    if (active >= 0) onStep(active);
   }
-  // The story ends after its last shown paragraph (a preset's version can be one paragraph shorter).
-  const check = () => setDone(!wide.matches || paragraphs.filter(p => !p.hidden).at(-1).getBoundingClientRect().bottom < innerHeight * .4);
-  addEventListener("scroll", check, {passive: true});
-  addEventListener("resize", () => { story.done = null; check(); });
+  lenis?.on("scroll", refresh);
+  addEventListener("scroll", refresh, {passive: true});
+  addEventListener("resize", refresh);
   check();
   return story;
 }
@@ -202,13 +213,12 @@ function mountLifeStory(model) {
   };
   spec.setStory(cast());
   const show = index => spec.apply({metric: "share", ...view(index), frame: spec.frames.length - 1});
-  let story = null; // assigned below; scrollStory calls onDone once while it is being set up
-  story = scrollStory({
+  const story = scrollStory({
     copy, chart: document.querySelector('[data-view="life"]'), onStep: show,
     // Once read, the chart is the reader's: it shows their items (or a preset) with every control.
     onDone: done => {
       spec.setStory(done ? null : cast());
-      spec.apply({trace: done ? null : view(Math.max(story?.active ?? 0, 0)).trace, frame: spec.frames.length - 1});
+      spec.apply({trace: null, frame: spec.frames.length - 1});
     },
   });
   const originals = story.paragraphs.map(p => p.innerHTML);
@@ -224,8 +234,9 @@ function mountLifeStory(model) {
     });
     if (!story.done) {
       spec.setStory(cast());
-      if (story.active >= 0) show(story.active);
+      if (story.active >= 0 && !story.paragraphs[story.active].hidden) show(story.active);
     }
+    story.refresh();
   };
 }
 
@@ -399,8 +410,6 @@ function mountChart(container, spec, model) {
   const section = container.append("section").attr("class","chart").attr("data-view",spec.id)
     .attr("aria-labelledby",`${spec.id}-title`);
   section.append("h2").attr("id",`${spec.id}-title`).text(spec.title);
-  const copy = document.querySelector(`template[data-chart-copy="${spec.id}"]`);
-  if (copy) section.node().append(copy.content.cloneNode(true));
   section.append("p").attr("class","view-note").text(spec.note);
   const state = {
     ...spec.defaults, products: [], frame: spec.frames.length - 1,
