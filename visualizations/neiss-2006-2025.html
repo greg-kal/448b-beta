@@ -16,13 +16,9 @@
     </div>
   </details>
   <p class="text-small text-muted" data-selection-status role="status"></p>
-  <section data-view="heat"></section>
-  <hr>
   <section data-view="flow"></section>
   <hr>
   <section data-view="scatter"></section>
-  <hr>
-  <section data-view="trend"></section>
   <p class="text-small text-muted">Source: U.S. Consumer Product Safety Commission, NEISS annual files, 2006–2025. A visit can appear under more than one product. Estimates with fewer than 20 sample cases or 1,200 estimated visits are withheld. Sampling uncertainty is not shown.</p>
 </div>
 <style>
@@ -44,11 +40,8 @@
 #neiss-four-charts .flow-label { paint-order: stroke; stroke: var(--background); stroke-width: 4; stroke-linejoin: round; pointer-events: none; }
 #neiss-four-charts .detail { font-variant-numeric: tabular-nums; min-height: 1.5em; }
 #neiss-four-charts .key { display: inline-block; width: .8em; height: .8em; margin-right: .35em; }
-#neiss-four-charts .series-label { white-space: nowrap; }
 #neiss-four-charts .data > div { margin-top: var(--gap); }
 #neiss-four-charts th { font-weight: 500; }
-#neiss-four-charts .scale { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-#neiss-four-charts .ramp { width: 72px; height: .7em; background: linear-gradient(90deg, var(--muted), var(--viz-series-1, var(--primary))); }
 #neiss-four-charts .source { margin-top: var(--gap); }
 #neiss-four-charts section:last-of-type { margin-bottom: var(--gap); }
 #neiss-four-charts .view-note { margin: 0; }
@@ -92,7 +85,6 @@ H4sIAAAAAAAA/7S92XIjV5Yt+Cu0eLhXsmYwfT7udc3aTEOmMqtSlTKFqvIhjQ8gCZLIAAEUhghF3pf+
   const all = D.products.map((_, i) => i);
   const seriesColors = [1, 2, 3, 4, 5, 6, 2, 3, 4];
   const color = i => `var(--viz-series-${seriesColors[i % seriesColors.length]}, var(--primary))`;
-  const dash = p => ["","7 4","3 3","9 3 2 3"][Math.floor(p / 6) % 4];
   const eligible = (n, w) => n >= 20 && w >= 1200;
   const adequate = record => eligible(record[0], record[1]);
   const show = (record, format) => adequate(record) ? format(record[1]) : "Unavailable";
@@ -110,15 +102,11 @@ H4sIAAAAAAAA/7S92XIjV5Yt+Cu0eLhXsmYwfT7udc3aTEOmMqtSlTKFqvIhjQ8gCZLIAAEUhghF3pf+
     `<text x="${x}" y="${y}" text-anchor="${anchor}" class="${cls}" ${extra}>${esc(value)}</text>`;
   const tooltip = value => `data-tooltip="${esc(value)}"`;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const shareMax = Math.ceil(D.series.reduce((max, year, y) => Math.max(max, ...year.map((row, a) =>
-    percent(Math.max(...row.map(r => r[1])), D.totals[y][a]))), 0) / 10) * 10;
   const countMax = Math.ceil(D.series.reduce((max,y) => Math.max(max,...y.map(a => Math.max(...a.map(r => r[1])))),0) / 500000) * 500000;
   const outcomeMax = Math.min(100, Math.max(10, Math.ceil(Math.max(...D.series.flatMap(y =>
     y.flatMap(a => a.filter(r => adequate(r) && eligible(r[2], r[3])).map(r => percent(r[3],r[1]))))) / 10) * 10));
   const filters = {
     age: () => select("age", "Age group", items(D.ages)),
-    metric: () => select("metric", "Show", [["count","Estimated visits"],["share","Share of visits"]]),
-    product: () => select("inspect", "Inspect product", []),
   };
 
   const widgetState = {...window.openai?.widgetState?.privateContent};
@@ -265,6 +253,7 @@ H4sIAAAAAAAA/7S92XIjV5Yt+Cu0eLhXsmYwfT7udc3aTEOmMqtSlTKFqvIhjQ8gCZLIAAEUhghF3pf+
     function applySaved(snapshot) {
       if (!snapshot) return;
       const saved = snapshot;
+      if (id === "scatter" && selected.includes(saved.inspect)) state.inspect = saved.inspect;
       for (const field of fields) {
         const key = field.dataset.key;
         if (saved[key] === undefined || (field.type === "range" && !Number.isInteger(saved[key])) ||
@@ -300,7 +289,7 @@ H4sIAAAAAAAA/7S92XIjV5Yt+Cu0eLhXsmYwfT7udc3aTEOmMqtSlTKFqvIhjQ8gCZLIAAEUhghF3pf+
         table: () => "<p>Choose products to see estimates.</p>",
       };
       mount.innerHTML = latest.plot;
-      mount.classList.toggle("is-long", (id === "heat" || id === "flow") && state.products.length > 15);
+      mount.classList.toggle("is-long", id === "flow" && state.products.length > 15);
       legend.innerHTML = latest.legend || "";
       legend.hidden = !latest.legend;
       if (detail.textContent !== latest.detail) detail.textContent = latest.detail;
@@ -325,6 +314,7 @@ H4sIAAAAAAAA/7S92XIjV5Yt+Cu0eLhXsmYwfT7udc3aTEOmMqtSlTKFqvIhjQ8gCZLIAAEUhghF3pf+
     }
     function syncProducts() {
       state.products = selected;
+      if (id === "scatter" && !selected.includes(state.inspect)) state.inspect = selected[0] ?? -1;
       for (const key of ["inspect","focus"]) {
         const field = read(key);
         if (!field) continue;
@@ -361,12 +351,11 @@ H4sIAAAAAAAA/7S92XIjV5Yt+Cu0eLhXsmYwfT7udc3aTEOmMqtSlTKFqvIhjQ8gCZLIAAEUhghF3pf+
       if (action === "prev") state.frame = Math.max(0, state.frame - 1);
       if (action === "next") state.frame = Math.min(spec.frames.length - 1, state.frame + 1);
       if (mark) {
-        const [key, raw, other] = mark.dataset.mark.split(":");
+        const [key, raw] = mark.dataset.mark.split(":");
         if (key === "link") inspected = raw;
         else {
           const field = read(key);
-          if (field) state[key] = state[key] === +raw && (key === "body" || key === "diagnosis") ? -1 : +raw;
-          if (other !== undefined) state[spec.extraMark] = +other;
+          if (field || (id === "scatter" && key === "inspect")) state[key] = state[key] === +raw && (key === "body" || key === "diagnosis") ? -1 : +raw;
           inspected = null;
         }
       }
@@ -389,63 +378,6 @@ H4sIAAAAAAAA/7S92XIjV5Yt+Cu0eLhXsmYwfT7udc3aTEOmMqtSlTKFqvIhjQ8gCZLIAAEUhghF3pf+
 
   updateSelection(selected,false);
   renderPicker();
-
-  makeChart("heat", {
-    title: "How injuries change with age",
-    note: "Share of emergency department visits within each age group, or estimated visit counts.",
-    frames: yearOptions, frameLabel: "Year",
-    defaults: {metric: "share", inspect: defaults[0], age: 7},
-    filters: filters.metric() + filters.product(D.products) + select("age","Inspect age group", items(D.ages).slice(1)),
-    extraMark: "age",
-    draw(w, s) {
-      const ageGroups = D.ages.slice(1);
-      const left = w < 490 ? 87 : 155;
-      const cell = Math.max(1, (w - left - 2) / ageGroups.length);
-      const header = cell < 43 ? 44 : 27;
-      const h = header + 2 + s.products.length * 34;
-      const max = s.metric === "share" ? shareMax : countMax;
-      const records = D.series[s.frame];
-      const value = (r,a) => s.metric === "share" ? percent(r[1], D.totals[s.frame][a]) : r[1];
-      const full = (r,a) => s.metric === "share" ? pct(value(r,a)) : num(r[1]);
-      const display = (r,a) => show(r, () => full(r,a));
-      let marks = ageGroups.map((a,i) => {
-        const x = left+cell*(i+.5);
-        const [start, end] = a.split("–");
-        return header === 44 && end ?
-          label(x,16,start+"–","middle","text-small") + label(x,33,end,"middle","text-small") :
-          label(x,header === 44 ? 25 : 18,a,"middle","text-small");
-      }).join("");
-      const rows = s.products.map((p, i) => {
-        const y = header + 34 * i;
-        marks += label(0,y+21,shortProduct(p, w < 490 ? 10 : 19),"start","text-small",tooltip(`${D.products[p]} (${codeLabel(p)})`));
-        const values = ageGroups.map((_,j) => {
-          const a = j+1, r = records[a][p], x = left + cell*j;
-          const level = adequate(r) ? Math.min(100, 100 * value(r,a) / max) : 0;
-          const selected = s.inspect === p && s.age === a;
-          const text = adequate(r) ? (s.metric === "share" ? pct(value(r,a)) : compact.format(r[1])) : "–";
-          const tip = `${D.products[p]}, ages ${D.ages[a]}, ${years[s.frame]} · ${display(r,a)}`;
-          const fill = `color-mix(in srgb, var(--viz-series-1, var(--primary)) ${level}%, var(--muted))`;
-          marks += `<g data-mark="inspect:${p}:${a}" class="cursor-interaction" ${tooltip(tip)}><rect x="${x+1}" y="${y}" width="${Math.max(1,cell-2)}" height="30" rx="2" fill="${fill}" ${selected ? 'stroke="var(--foreground)" stroke-width="1.5"' : ''}/>`;
-          if (cell >= 56 || !adequate(r)) {
-            const ink = level >= 53 ? "light-dark(var(--foreground), var(--background))" : "var(--foreground)";
-            marks += label(x+cell/2,y+20,text,"middle","text-small",`style="fill:${ink};pointer-events:none"`);
-          }
-          marks += "</g>";
-          return display(r,a);
-        });
-        return [D.products[p], ...values];
-      });
-      const r = records[s.age][s.inspect];
-      const detail = s.products.includes(s.inspect) ?
-        `${D.products[s.inspect]} · ages ${D.ages[s.age]} · ${years[s.frame]} · ${adequate(r) ? `${num(r[1])} estimated visits (${pct(percent(r[1],D.totals[s.frame][s.age]))} of age-group visits)` : display(r,s.age)}` :
-        "Choose a visible product to inspect a cell.";
-      return {
-        plot: svg(w,h,`Heatmap, ${years[s.frame]}, ${s.metric === "share" ? "share of visits" : "estimated visits"} by age and product. The data table lists every cell.`,marks),
-        legend: `<div class="scale text-small"><span>0</span><span class="ramp" aria-hidden="true"></span><span>${s.metric === "share" ? pct(max) : compact.format(max) + " visits"}</span><span>· – Unavailable</span></div>`,
-        detail, table: () => table(["Product",...ageGroups], rows, `Age and product, ${years[s.frame]}`),
-      };
-    },
-  });
 
   makeChart("flow", {
     title: "From product to injury",
@@ -540,12 +472,11 @@ H4sIAAAAAAAA/7S92XIjV5Yt+Cu0eLhXsmYwfT7udc3aTEOmMqtSlTKFqvIhjQ8gCZLIAAEUhghF3pf+
   makeChart("scatter", {
     title: "Visit volume and hospital admission or transfer",
     note: "Each dot is one product. Compare the number of visits with the share ending in admission or transfer to another hospital.",
-    frames: yearOptions, frameLabel: "Year", defaults: {age: 0, scale: "log", inspect: defaults[0]},
-    filters: filters.age() + select("scale","Visits axis",[["log","Log scale"],["linear","Linear scale"]]) + filters.product(D.products),
+    frames: yearOptions, frameLabel: "Year", defaults: {age: 0, inspect: defaults[0]},
+    filters: filters.age(),
     draw(w,s) {
       const h = 313, bottom = h-44, left = 47, right = 35;
-      const x = v => left+(w-left-right)*(s.scale === "log" ?
-        (Math.log10(v)-3)/(Math.log10(countMax)-3) : v/countMax);
+      const x = v => left+(w-left-right)*v/countMax;
       const y = v => bottom-(bottom-25)*v/outcomeMax;
       const xt = s.scale === "log" ? (w < 390 ? [1000,100000,1000000] : [1000,10000,100000,1000000]) :
         [0,countMax/4,countMax/2,countMax*3/4,countMax];
@@ -553,7 +484,7 @@ H4sIAAAAAAAA/7S92XIjV5Yt+Cu0eLhXsmYwfT7udc3aTEOmMqtSlTKFqvIhjQ8gCZLIAAEUhghF3pf+
       const entries = s.products.map(p => [p,D.series[s.frame][s.age][p]]);
       const valid = r => adequate(r) && eligible(r[2],r[3]);
       let marks = axis(w,h,xt.map(v=>[v,compact.format(v)]),yt,x,y,left,bottom,
-        s.scale === "log" ? "Estimated visits (log scale)" : "Estimated visits","Share admitted or transferred");
+        "Estimated visits","Share admitted or transferred");
       const plotted = entries.filter(([,r]) => valid(r));
       const points = plotted.map(([p,r]) => [p,r,x(r[1]),y(percent(r[3],r[1]))]);
       const selected = entries.find(([p]) => p === s.inspect);
@@ -584,55 +515,6 @@ H4sIAAAAAAAA/7S92XIjV5Yt+Cu0eLhXsmYwfT7udc3aTEOmMqtSlTKFqvIhjQ8gCZLIAAEUhghF3pf+
         legend: withheld ? `<p class="text-small text-muted">${withheld} of ${entries.length} selected products unavailable. Visit and outcome counts must both meet the display minimums.</p>` : "",
         detail, table: () => table(["Product","Est. visits","Admitted or transferred","Sample cases"], entries.map(([p,r]) =>
           [D.products[p],show(r,num),valid(r)?pct(percent(r[3],r[1])):"Unavailable",adequate(r)?num(r[0]):"Unavailable"]),`Treatment outcomes, ${years[s.frame]}, ${D.ages[s.age]}`)};
-    },
-  });
-
-  makeChart("trend", {
-    title: "Twenty years of change",
-    note: "Annual estimates, 2006–2025. A third product field became available in 2019. Gaps indicate unavailable estimates.",
-    frames: yearOptions, frameLabel: "Inspect through year",
-    defaults: {age: 0, metric: "count"}, filters: filters.age()+filters.metric(),
-    draw(w,s) {
-      const h = 320, bottom = h-45, left = 49, right = 23;
-      const x = i => left+(w-left-right)*i/(years.length-1);
-      const val = (r,i) => s.metric === "count" ? r[1] : percent(r[1],D.totals[i][s.age]);
-      const max = s.metric === "count" ? countMax : shareMax;
-      const formatter = s.metric === "count" ? num : pct;
-      const y = v => bottom-(bottom-48)*v/max;
-      const yt = Array.from({length:5},(_,i)=>i*max/4).map(v=>[v,s.metric==="count"?compact.format(v):v+"%"]);
-      const xt = (w < 480 ? [0,8,14,19] : [0,4,8,12,16,19]).map(i=>[i,years[i]]);
-      let marks = axis(w,h,xt,yt,x,y,left,bottom,"Treatment year",
-        s.metric === "count" ? "Estimated ED visits" : "Share of ED visits");
-      marks += line(x(13),48,x(13),bottom,"gridline",'stroke-dasharray="3 3"') +
-        label(x(13)-4,30,"2019: coding change","end","axis-label text-small");
-      marks += line(x(s.frame),48,x(s.frame),bottom,"",'stroke="var(--foreground)" opacity=".5"') +
-        label(x(s.frame),43,years[s.frame],s.frame > 16 ? "end" : "start","text-small");
-      const point = (r,i) => x(i)+","+y(val(r,i));
-      for (const p of s.products) {
-        let d = "";
-        const rows = D.series.map(year => year[s.age][p]);
-        for (let i=0;i<rows.length;i++) {
-          if (adequate(rows[i])) d += (i && adequate(rows[i-1]) ? "L" : "M")+point(rows[i],i);
-        }
-        const id = `neiss-trend-clip-${p}`;
-        const stroke = `fill="none" stroke="${color(p)}" stroke-width="2.25" stroke-dasharray="${dash(p)}"`;
-        marks += `<defs><clipPath id="${id}"><rect x="0" y="0" width="${x(s.frame)+1}" height="${h}"/></clipPath></defs><path d="${d}" ${stroke} opacity=".23"/><path d="${d}" ${stroke} clip-path="url(#${id})"/>`;
-        rows.forEach((r,i) => {
-          if (adequate(r)) marks += `<circle cx="${x(i)}" cy="${y(val(r,i))}" r="${i === s.frame ? 4.5 : 2.5}" fill="${color(p)}" opacity="${i>s.frame?.39:1}" class="cursor-interaction" data-mark="frame:${i}" ${tooltip(`${D.products[p]} · ${years[i]} · ${formatter(val(r,i))}${s.metric==="count"?" estimated visits":""}`)}/>`;
-        });
-      }
-      const current = s.products.map(p => [p,D.series[s.frame][s.age][p]]);
-      const leader = current.filter(([,r])=>adequate(r)).sort((a,b)=>b[1][1]-a[1][1])[0];
-      const detail = leader ? `${years[s.frame]} · ${D.ages[s.age]} · ${D.products[leader[0]]} leads selected products with ${formatter(val(leader[1],s.frame))}${s.metric==="count"?" estimated visits":" of visits"}` : `${years[s.frame]} · No available estimates for the selected products.`;
-      const legend = s.products.length > 15 ? "<p class=\"text-small\">Select a point to inspect its year, or open the data table for product values.</p>" :
-        `<div class="viz-row text-small">${s.products.map(p =>
-        `<span class="series-label" ${tooltip(D.products[p])}><svg width="28" height="11" aria-hidden="true"><line x1="1" x2="26" y1="6" y2="6" stroke="${color(p)}" stroke-width="2.5" stroke-dasharray="${dash(p)}"/></svg> ${esc(shortProduct(p,25))}</span>`).join("")}</div>`;
-      return {plot:svg(w,h,`Twenty-year line chart, ${D.ages[s.age]}. Selected year ${years[s.frame]}. An exact values table is provided.`,marks),
-        detail, legend, table: () => s.products.length <= 15 ?
-          table(["Year",...s.products.map(p=>D.products[p])], years.map((year,i) =>
-            [year,...s.products.map(p=>show(D.series[i][s.age][p],()=>formatter(val(D.series[i][s.age][p],i))))]), "Annual estimates for selected products") :
-          table(["Product",String(years[s.frame])], current.map(([p,r]) =>
-            [D.products[p],show(r,()=>formatter(val(r,s.frame)))]), "Annual estimates at the selected year")};
     },
   });
 })();
