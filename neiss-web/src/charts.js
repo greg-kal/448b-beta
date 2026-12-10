@@ -1,9 +1,9 @@
 import { scaleLinear, select as d3select, easeCubicInOut } from "d3";
 
-export const storyPickCodes = [1807, 1842, 4076, 649, 611, 4074, 670, 676, 1211, 1233];
+// The default selection is the "Around the house" preset.
+export const storyPickCodes = [1807, 1842, 4076, 4074, 611, 4057, 1893, 679, 649, 1884];
 export const scatterStoryAges = [2, 6, 7, 0];
 export const scatterStoryLabels = {
-  "Story picks": [649, 1807, 670],
   "Around the house": [1807, 1842, 4076, 649, 4074],
   "Team sports": [1205, 1211, 1267, 5041, 1212],
   "Wheels & motors": [5040, 5045, 5022, 5024, 3286],
@@ -171,7 +171,7 @@ export function makeExplorer(D, flowPeriods) {
   seen = counts(conciseName);
   conciseName.forEach((n, p) => {
     if (seen.get(n) > 1 && !named[D.codes[p]])
-      conciseName[p] = `${n} (${String(D.codes[p]).padStart(4, "0")})`;
+      conciseName[p] = D.products[p];
   });
   const shortProduct = (p, limit = 40) =>
     conciseName[p].length <= limit
@@ -520,10 +520,17 @@ export function makeExplorer(D, flowPeriods) {
       const entriesFor = (age) => s.products.map((p) => [p, D.series[s.frame][age][p]]);
       const entries = entriesFor(s.age);
       const plotted = entries.filter(([, r]) => valid(r));
-      const countMax = Math.max(1000, ...plotted.map(([, r]) => r[1]));
-      // The guided age comparisons share a vertical scale so a low share reads as low.
-      const outcomes = s.guided ? scatterStoryAges.flatMap(entriesFor).filter(([, r]) => valid(r)) : plotted;
-      const outcomeMax = Math.max(5, ...outcomes.map(([, r]) => percent(r[3], r[1])));
+      // Both axes are fixed per category across every age group and year, so story steps,
+      // the age filter and playback move the dots without rescaling the chart.
+      let countMax = 1000, outcomeMax = 5;
+      for (const year of D.series)
+        for (const row of year)
+          for (const p of s.products) {
+            const r = row[p];
+            if (!valid(r)) continue;
+            countMax = Math.max(countMax, r[1]);
+            outcomeMax = Math.max(outcomeMax, percent(r[3], r[1]));
+          }
       const x = scaleLinear([0, countMax * 1.06], [left, w - right]).nice(4);
       const y = scaleLinear([0, Math.min(100, outcomeMax * 1.08)], [bottom, 25]).nice(4);
       let marks = axis(
@@ -656,11 +663,12 @@ export function makeExplorer(D, flowPeriods) {
       const fmt = (v) =>
         s.metric === "share" ? (s.trace ? `${v.toFixed(2)}%` : pct(v)) : num(v);
       const shown = s.trace ? [s.trace.p] : s.products;
-      // Scale to the products on screen over every year, so playback never rescales mid-run.
+      // Scale to the whole category over every year, so neither playback nor the story's
+      // one-product steps rescale the chart; it changes only when the category does.
       let peak = 0;
       for (let y = 0; y < D.series.length; y++)
         for (let a = 1; a < D.ages.length; a++)
-          for (const p of shown) peak = Math.max(peak, val(y, a, p) ?? 0);
+          for (const p of s.products) peak = Math.max(peak, val(y, a, p) ?? 0);
       const y = scaleLinear([0, peak || 1], [bottom, top]).nice(4);
       const points = (p) =>
         ages

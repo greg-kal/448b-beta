@@ -104,9 +104,9 @@ for (const w of [360, 900]) {
     const colors = dotColors(plot);
     assert.equal(new Set(colors.values()).size, colors.size, "every visible product should have a distinct fill");
     const labels = [...plot.matchAll(/<text x="([\d.]+)" y="([\d.]+)" [^>]*class="[^"]*scatter-label"[^>]*>([^<]+)<\/text>/g)];
-    assert.deepEqual(labels.map(label => label[3]).sort(),
-      products === model.defaults ? ["Floors", "Recliners", "Toilets"] : ["Basketball", "Floors", "Knives", "Recliners", "Toilets"],
-      `unexpected scatter labels at ${w}px`);
+    const expected = [[649, "Toilets"], [1807, "Floors"], [670, "Recliners"], [464, "Knives"], [1205, "Basketball"]]
+      .filter(([code]) => products.includes(model.codes.indexOf(code))).map(([, name]) => name).sort();
+    assert.deepEqual(labels.map(label => label[3]).sort(), expected, `unexpected scatter labels at ${w}px`);
     for (const [, x, y, name] of labels) {
       assert(+x >= 47 && +x + 8 * name.length <= w - 35 && +y - 12 >= 25 && +y <= 269,
         `${name} label off-plot at ${w}px`);
@@ -116,7 +116,7 @@ for (const w of [360, 900]) {
   const older = scatter.draw(w, {...state, age: 7}).plot;
   const youngest = scatter.draw(w, {...state, age: 1}).plot;
   const gridLabels = plot => [...plot.matchAll(/class="text-small"[^>]*>([^<]+)/g)].map(([, tick]) => tick);
-  assert.notDeepEqual(gridLabels(older), gridLabels(youngest), "scatter should scale to the selected age");
+  assert.deepEqual(gridLabels(older), gridLabels(youngest), "scatter scale should stay fixed across ages");
   const agePlots = scatterStoryAges.map(age => scatter.draw(w, {...state, age, guided: true}).plot);
   const allAgeColors = dotColors(agePlots.at(-1));
   const yTicks = plot => [...plot.matchAll(/data-mark="axis-y:([\d.]+)"/g)].map(([, tick]) => tick);
@@ -134,7 +134,7 @@ for (const w of [360, 900]) {
       assert.equal(fill, allAgeColors.get(product), "the same product should keep its color across ages");
     }
   }
-  assert.notDeepEqual(gridLabels(agePlots[0]), gridLabels(agePlots[2]), "story beats should fit their visit volumes");
+  assert.deepEqual(gridLabels(agePlots[0]), gridLabels(agePlots[2]), "story beats should share one scale");
 }
 for (const [preset, codes] of Object.entries(scatterStoryLabels)) {
   assert(codes.length <= 5, `${preset} has too many scatter labels`);

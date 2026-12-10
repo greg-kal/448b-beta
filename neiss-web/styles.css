@@ -85,6 +85,7 @@ em { font-style: normal; color: var(--accent-ink); }
   line-height: .98;
   text-wrap: balance;
 }
+.hero-title, .hero-question { color: var(--accent-ink); }
 .hero-copy {
   max-width: 36ch;
   font-family: var(--serif);
@@ -198,6 +199,9 @@ em { font-style: normal; color: var(--accent-ink); }
 .scrolly.is-done > .chart { transform: translateX(var(--shift, 0px)); }
 .scrolly:not(.is-done) > .chart { gap: var(--story-chart-gap, 8px); }
 .scrolly:not(.is-done) > .chart > h2 { font-size: var(--story-title-size); }
+/* The injury flow keeps its title back until its story has been read. */
+.scrolly > [data-view="flow"] > h2 { transition: opacity .3s ease; }
+.scrolly:not(.is-done) > [data-view="flow"] > h2 { opacity: 0; }
 .scrolly:not(.is-done) > .chart > .view-note,
 .scrolly:not(.is-done) > .chart > .detail { display: var(--story-note-display, none); }
 .scrolly:not(.is-done) > .chart .plot > svg { max-height: var(--plot-limit); }
@@ -258,7 +262,8 @@ em { font-style: normal; color: var(--accent-ink); }
   border: 1px solid var(--ink); background: var(--ink); color: var(--paper); font-size: .82rem; font-weight: 600;
   transition: background-color .2s, color .2s, transform .25s var(--ease-out);
 }
-.chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 22rem; }
+.chip { height: auto; padding-block: 5px; text-align: start; }
+.chip span { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .chip svg { flex: none; opacity: .7; }
 .chip:hover { background: transparent; color: var(--ink); }
 .chip:active { transform: scale(.96); }
@@ -276,8 +281,9 @@ em { font-style: normal; color: var(--accent-ink); }
 }
 .picker-trigger:hover, .picker-trigger[aria-expanded="true"] { border-color: var(--muted-ink); }
 .picker-panel {
-  position: absolute; inset-block-start: 0; inset-inline-end: calc(100% - 1px);
-  width: min(20rem, calc(100vw - var(--picker-width) - 2 * var(--picker-edge)));
+  /* Opens below the trigger, right-aligned with it, so the panel reaches further right. */
+  position: absolute; inset-block-start: calc(100% + 4px); inset-inline-end: 0;
+  width: min(30rem, calc(100vw - 2 * var(--picker-edge)));
   max-height: calc(100dvh - var(--chart-pin-top) - var(--picker-edge));
   overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
   padding: 12px; border: 1px solid var(--line); border-radius: 8px;
@@ -290,13 +296,14 @@ em { font-style: normal; color: var(--accent-ink); }
   opacity: 1; pointer-events: auto; transform: none;
 }
 .presets { display: grid; gap: 4px; }
+.picker-panel button { white-space: normal; overflow-wrap: anywhere; text-align: start; }
 .preset {
   min-height: 36px; padding: 5px 10px; border-radius: 5px; text-align: start;
   border: 1px solid transparent; background: transparent; color: var(--ink); cursor: pointer;
   transition: background-color .18s, border-color .18s;
 }
-.flow-presets { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; }
-:where(.flow-presets) .preset { border-color: var(--line); padding-inline: 5px; }
+.chart-presets { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; }
+:where(.chart-presets) .preset { border-color: var(--line); padding-inline: 5px; }
 .preset:hover { border-color: var(--ink); }
 .preset[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .item-picker { margin-block-start: 8px; border-block-start: 1px solid var(--line); }
@@ -441,7 +448,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var
 .gridline { stroke: var(--line); }
 .flow-label { paint-order: stroke; stroke: var(--paper); stroke-width: 4; stroke-linejoin: round; pointer-events: none; }
 .cursor-interaction { cursor: pointer; transition: opacity .2s; }
-.plot [role="button"]:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; opacity: 1; }
+.plot [role="button"]:focus, .plot [role="button"]:focus-visible { outline: none; opacity: 1; }
 .legend { font-size: .9rem; }
 [data-view="scatter"] .cursor-interaction { transition: none; }
 .text-small { font-size: .875rem; }
@@ -486,8 +493,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var
   }
 }
 @media (max-width: 480px) {
-  .flow-presets { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
-  .flow-presets .preset { flex: none; }
+  .chart-presets { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .chart-presets .preset { flex: none; }
 }
 @media (pointer: coarse) {
   .buttons button, .text-button, select, .item-choice, .preset { min-height: 44px; }

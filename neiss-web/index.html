@@ -16,17 +16,29 @@
         <div class="hero-stage">
           <div class="hero-phase">
             <h1 class="hero-title" id="hero-title">From trampolines to floors</h1>
-            <p class="hero-copy">Tracking injuries throughout the American life</p>
+            <p class="hero-copy">Over a lifetime, the products associated with Americans’ ER visits change, and so do the injuries and how often they end in the hospital</p>
           </div>
           <div class="hero-phase">
-            <p class="hero-copy">What brings Americans to the ER changes with age. The products in their records range from trampolines in childhood to football in the teen years and floors in later life.</p>
+            <p class="hero-copy">Each entry in the NEISS dataset is one ER visit, noting the patient’s age, the injury, whether they were admitted or transferred to another hospital, and the consumer products involved. Between 2006 and 2025, NEISS records name 838 product categories, from floors and beds to football gear. Weighted to national totals, the sample stands for 16.5 million visits in 2025.</p>
           </div>
           <div class="hero-phase">
-            <p class="hero-copy">In 2006, adults 75 and older accounted for 8.4% of U.S. product-associated ER visits. By 2025, their share had risen to 17.9%. That year alone, floors were associated with 1,241,569 visits among those adults.</p>
-            <p class="hero-copy">Over the same period, product-associated ER visits fell by 21% among teens ages 13–17.</p>
+            <p class="hero-copy">NEISS is a sample of about 100 hospitals, so a figure built from a handful of records is unreliable. The charts leave out any estimate based on fewer than 20 sampled visits or fewer than 1,200 estimated visits nationwide.</p>
           </div>
           <div class="hero-phase">
-            <p class="hero-copy">Who gets hurt by everyday products, and how has that changed?</p>
+            <p class="hero-copy">In NEISS, the products associated with ER visits change with age: trampolines in childhood, football in the teen years, floors in later life.</p>
+          </div>
+          <div class="hero-phase">
+            <p class="hero-copy">In 2006, adults 75 and older accounted for 8.4% of U.S. product-associated ER visits. By 2025, their share had risen to 17.9%. In 2025 alone, floors were associated with 1,241,569 of their visits.</p>
+            <p class="hero-copy">Over the same period, visits among teens ages 13–17 fell by 21%.</p>
+          </div>
+          <div class="hero-phase">
+            <p class="hero-copy hero-question">Who gets hurt by everyday products?</p>
+          </div>
+          <div class="hero-phase">
+            <p class="hero-copy hero-question">Throughout our lives, what products are hurting us more?</p>
+          </div>
+          <div class="hero-phase">
+            <p class="hero-copy hero-question">Where are these products hurting us?</p>
           </div>
         </div>
       </header>
@@ -63,57 +75,54 @@
         <div id="charts"></div>
 
         <article class="story story-inline" id="life-copy">
-          <p>Floors account for a large share of ER visits in early childhood. They account for their largest share among adults 75 and older.</p>
-          <p>Toilets show a steadier pattern. Their share of visits rises across adulthood.</p>
-          <p>Football is most prominent in the teen years, when floors account for their smallest share of visits.</p>
-          <p>For older adults, floors show up in a wide range of ER visits. Follow two of those routes.</p>
-          <template data-life="Around the house"><p>Floors stand out in early childhood and reach their highest share among the oldest adults.</p><p>Tables account for their largest share in early childhood.</p><p>Toilet-associated visits account for a growing share across adulthood.</p></template>
-          <template data-life="Team sports"><p>Football-associated visits peak in the teenage years.</p><p>Baseball is also most prominent in childhood and adolescence.</p><p>Golf stands out later in life, after the peaks for football and baseball.</p></template>
-          <template data-life="Wheels &amp; motors"><p>Scooters of unspecified type are most prominent among school-age children.</p><p>Powered scooters reach their highest share among young adults.</p><p>Bicycle-associated visits span childhood and adulthood.</p></template>
-          <template data-life="Kids at play"><p>Toys have their highest share in early childhood.</p><p>Trampolines peak among school-age children.</p><p>Skateboards account for their largest share among young adults.</p></template>
-          <template data-life="Kitchen &amp; sharp"><p>Countertops account for their largest share in early childhood.</p><p>Knives are more prominent in adulthood.</p><p>Drinking glasses, cups and mugs appear across age groups.</p></template>
+          <p>Floors account for one in five ER visits for children under 5. By 75, they turn up in 42%.</p>
+          <p>Tables account for 6.6% of visits for those under 5 years old. During adolescence, NEISS reports only a fraction of that.</p>
+          <p>Toilets are the opposite: they are rare before the age of 35, and steadily climb to 3.7% of visits among the oldest adults.</p>
+          <p>In the course of an American life, home injuries populate ER visits in childhood and senior age. Early in life, floor-related ER visits are especially common, second only to ages 55 and up.</p>
+          <template data-life="Team sports"><p>Football is a teenage story. It shows up in 12.1% of ER visits at ages 13–17 and all but disappears after 35.</p><p>Baseball traces the same arc on a smaller scale, cresting at 2.2% among teens.</p><p>Golf runs late. Its share peaks at ages 55–74, long after the team sports have faded.</p></template>
+          <template data-life="Wheels &amp; motors"><p>Unspecified scooters peak in grade school, at 1.8% of visits for ages 5–12.</p><p>Add a motor and the peak moves up a decade. Powered scooters crest at 2.2% among adults 18–34.</p><p>Bicycles barely care about age, holding between 2.6% and 4.5% of visits from grade school to 74.</p></template>
+          <template data-life="Kids at play"><p>Toys come first, peaking at 2.1% of visits for children under 5.</p><p>Trampolines take over in grade school, at 3.7% of visits for ages 5–12.</p><p>Skateboards arrive last, holding about 1% of visits through the teens and early adulthood.</p></template>
+          <template data-life="Kitchen &amp; sharp"><p>Countertops matter most to the smallest children, at 1.2% of visits under age 5.</p><p>Knives belong to young adults: 5.1% of visits at ages 18–34, their highest share at any age.</p><p>Glasses, cups and mugs show up at every age, peaking at 0.9% among the youngest children.</p></template>
         </article>
 
         <article class="story story-inline" id="injury-copy">
           <h2>Where the injury lands</h2>
-          <p>Among adults 75 and older, two routes from the floor stand out. One leads to an internal injury of the head or face. The other leads to a fracture.</p>
-          <p>In 2024–2025, an estimated 388,033 floor-associated visits in this age group followed the head and face route to an internal injury diagnosis.</p>
-          <p>Another 266,600 visits involved fractures in the torso and neck category, which includes the hips.</p>
-          <p>Head injuries and fractures are two ways floors show up in older adults’ ER records. What happens after the visit also changes with age.</p>
-          <template data-flow-opening><p>The same product can appear in ER visits for different injuries.</p></template>
-          <template data-scrolly="Around the house"><p>Head and face injuries form wide bands for household products.</p><p>Stairs connect to injuries across several body regions.</p><p>Follow table-associated visits from head and face injuries to cuts.</p></template>
-          <template data-scrolly="Team sports"><p>Ankle and foot injuries are prominent across the selected sports.</p><p>Football-associated visits reach both head and limb injuries.</p><p>Follow basketball-associated visits from ankle and foot injuries to sprains and strains.</p></template>
-          <template data-scrolly="Wheels &amp; motors"><p>Head and face injuries stand out across the selected rides.</p><p>Skateboard-associated visits connect to injuries across the body.</p><p>Follow the shoulder and arm fracture route for the selected motorized ride.</p></template>
-          <template data-scrolly="Kids at play"><p>Head and face injuries are prominent across the selected play equipment.</p><p>Trampoline-associated visits connect to injuries across the body.</p><p>Follow the shoulder and arm fracture route for the highlighted playground equipment.</p></template>
-          <template data-scrolly="Kitchen &amp; sharp"><p>Wrist and hand injuries account for wide bands across the selected kitchen items.</p><p>Refrigerator-associated visits span several body regions.</p><p>Follow visits associated with glasses, cups and mugs from wrist and hand injuries to cuts.</p></template>
+          <p>Among adults 75 and older, floor-related visits run along two main routes: (1) to the head, and (2) to broken bones.</p>
+          <p>In 2024 and 2025, 388,033 of those visits were diagnosed as internal injuries to the head or face.</p>
+          <p>Another 266,600 were fractures of the torso and neck, the category that includes hips.</p>
+          <p>That is 654,633 visits in two years, from two routes alone.</p>
+          <template data-flow-opening><p>Read left to right: product, body part, diagnosis. The wider the band, the more visits.</p></template>
+          <template data-scrolly="Team sports"><p>Ankles and feet absorb the most basketball, soccer and volleyball injuries.</p><p>Football spreads the damage around: hands and wrists, heads, shoulders.</p><p>The busiest basketball route runs to ankle sprains and strains: 123,124 visits in 2024 and 2025.</p></template>
+          <template data-scrolly="Wheels &amp; motors"><p>On almost every ride, heads and faces lead the injury count. Skateboards and off-road motorcycles are the exceptions.</p><p>Skateboarders land on their arms first, then their wrists and ankles.</p><p>Off-road motorcycles: 11,026 shoulder and arm fractures in 2024 and 2025.</p></template>
+          <template data-scrolly="Kids at play"><p>Across play equipment, heads and faces lead, most of all for toys and swings.</p><p>Trampolines break the pattern. Their injuries land low, on ankles, feet and legs.</p><p>Monkey-bar visits run to the arms: 40,744 shoulder and arm fractures in 2024 and 2025.</p></template>
+          <template data-scrolly="Kitchen &amp; sharp"><p>In the kitchen, two of every three injuries land on the hands and wrists, most of them from knives.</p><p>Refrigerators are the odd one out, reaching heads and torsos more often than hands.</p><p>Glasses, cups and mugs: 60,076 cuts to the hands and wrists in 2024 and 2025.</p></template>
         </article>
 
         <article class="story story-inline" id="scatter-copy">
-          <p class="lede">At ages 5–12, just 1.4% of product-associated ER visits in 2025 ended in hospital admission or transfer.</p>
-          <p>At ages 55–74, that share rose to 20.0%. Floor- and stair-associated visits were also more likely to end in admission or transfer than they were for children.</p>
-          <p>Among adults 75 and older, 32.9% of product-associated visits ended in admission or transfer. For visits involving a floor, the share reached 41.7%.</p>
-          <p>Across all ages, toilets (33.0%), recliners (30.9%) and floors (29.0%) ranked near the top for admission or transfer among products with at least 20,000 visits. Knives (1.7%) and basketball (1.9%) ranked much lower.</p>
-          <template data-scatter="Around the house"><p>For children, floors and stairs sit near the low end of the admission scale; household products start from different visit volumes.</p><p>By ages 55–74, floors, beds and toilets rise on the admission axis.</p><p>For adults 75 and older, floors and toilets sit high together; stairs and beds show other routes through later life.</p><p>Across all ages, compare floors and toilets with beds, chairs and stairs. Visit volume and admission share tell different stories.</p></template>
-          <template data-scatter="Team sports"><p>Football and soccer anchor the younger-age plot, with low admission shares among their product-associated visits.</p><p>By ages 55–74, golf is the only selected sport visible above the display minimum.</p><p>For adults 75 and older, golf remains a sparse later-life comparison as most selected sports fall below the display minimum.</p><p>Across all ages, basketball, football, soccer, baseball and golf spread across both axes: visit volume and admission share.</p></template>
-          <template data-scatter="Wheels &amp; motors"><p>Bicycles and powered scooters appear in the younger-age view, with different visit volumes and admission shares.</p><p>By ages 55–74, several selected rides are visible, each with its own admission share.</p><p>Among adults 75 and older, bicycles are the only selected ride above the display minimum.</p><p>Across all ages, compare bicycle visit volume with the admission shares for ATVs and powered rides.</p></template>
-          <template data-scatter="Kids at play"><p>Trampolines, climbing frames and bicycles anchor the younger-age plot, with different visit volumes and admission shares.</p><p>The selected play items thin out by ages 55–74; bicycles extend the comparison into adulthood.</p><p>By ages 75 and older, bicycles are the only selected item above the display minimum.</p><p>Across ages, bicycles bridge the selection; play-equipment visits are concentrated earlier in life.</p></template>
-          <template data-scatter="Kitchen &amp; sharp"><p>At ages 5–12, none of the selected kitchen items clears the outcome display minimum, leaving a sparse plot.</p><p>By ages 55–74, refrigerators and tableware are visible, with admission share distinct from visit volume.</p><p>For adults 75 and older, drinking glasses, tableware and refrigerators appear with higher admission shares.</p><p>Across all ages, knives account for more visits than any other selected kitchen item, while their admission share stays low.</p></template>
+          <p>At ages 5–12, only floors and stairs have enough data to plot, and admissions are rare: 2.6% for each.</p>
+          <p>At ages 55–74, the whole household is on the chart, and admissions climb. About a third of toilet and floor visits now end in admission or transfer.</p>
+          <p>At ages 75 and up, toilets, floors and sofas all cross 40%. Two in five of those visits end with a hospital stay or a transfer.</p>
+          <p>At all ages combined, floors dwarf everything on volume. Toilets edge them on severity, 33.0% to 29.0%, while doors and ceilings hover near 10%.</p>
+          <template data-scatter="Team sports"><p>At ages 5–12, only football and soccer make the chart, and fewer than 3% of their visits end in admission.</p><p>At ages 55–74, golf is the last sport standing, and one in five golf visits ends in admission or transfer.</p><p>At ages 75 and up, golf is alone at 33.3%. Every other sport has too few older patients to show.</p><p>At all ages combined, team sports stay at or under 3%. Golf, the sport people keep playing, sits far above at 17.8%.</p></template>
+          <template data-scatter="Wheels &amp; motors"><p>At ages 5–12, powered scooters already outpace bicycles on admissions, 10.2% to 5.3%.</p><p>At ages 55–74, ATVs top the chart at 30.7%. Bicycles, e-bikes and powered scooters bunch near a quarter.</p><p>At ages 75 and up, only bicycles have enough data, and 35.4% of those visits end in admission or transfer.</p><p>At all ages combined, bicycles lead on volume with 420,962 visits. E-bikes and ATVs lead on admission share, at 16.8% and 16.2%.</p></template>
+          <template data-scatter="Kids at play"><p>At ages 5–12, monkey bars carry the highest admission share in the group, at 7.5%.</p><p>At ages 55–74, the playground is gone from the chart. Only bicycles remain, at 23.6%.</p><p>At ages 75 and up, bicycles stand alone, with 35.4% of visits ending in admission or transfer.</p><p>At all ages combined, play equipment stays between 3.7% and 7.2%. Bicycles, ridden for a lifetime, sit at 13.6%.</p></template>
+          <template data-scatter="Kitchen &amp; sharp"><p>At ages 5–12, no kitchen item has enough admitted cases to plot.</p><p>At ages 55–74, countertops lead at 19.0%. Knife visits are common, but so few end in admission that they don’t chart.</p><p>At ages 75 and up, refrigerators reach 31.3%, with countertops, tableware and glasses between 24% and 29%.</p><p>At all ages combined, knives lead with 361,467 visits, yet only 1.7% end in admission. Countertops and refrigerators sit near 14%.</p></template>
         </article>
 
         <article class="story story-inline">
-          <p class="segment">The floor also shows how long the age shift has been underway. Among adults 75 and older, floor-associated ER visits rose from 359,131 in 2006 to 738,357 in 2019.</p>
+          <p class="segment">The shift did not start with the recent jump in estimates. Among adults 75 and older, floor-associated visits had already doubled by 2019, from 359,131 in 2006 to 738,357.</p>
           <div class="segment">
-            <p>By 2025, visits overall had risen 2.7× for adults 75 and older and 2.6× for adults ages 55–74. Visits fell by 5% at ages 0–4, 13% at ages 5–12, 21% at ages 13–17, and 5% at ages 18–34.</p>
-            <p>Over the full period, the population 75 and older grew about 1.6×. Sample changes may partly explain the jump in all-age estimates from 12.7 million in 2023 to 16.5 million in 2025, so the earlier comparison is more conservative.</p>
+            <p>By 2025, visits had risen 2.7× for adults 75 and older and 2.6× for ages 55–74. Every age group under 35 declined, by 5% to 21%.</p>
+            <p>The population 75 and older grew only about 1.6× over the same period. Sample changes may partly explain the jump in all-age estimates from 12.7 million in 2023 to 16.5 million in 2025, so the earlier comparison is more conservative.</p>
           </div>
-          <p class="lede segment">From childhood to old age, both the products in ER records and the care people need change. Floors stand out in later life, when visits have grown and further hospital care is more common.</p>
+          <p class="lede segment">From childhood to old age, the products in ER records change, and so does the care people need. Later life is where visits have grown most, where more of them end in the hospital, and where the floor stands out.</p>
         </article>
 
         <article class="story story-inline">
           <section class="explainer" aria-labelledby="explainer-title">
             <h2 id="explainer-title">What is NEISS?</h2>
             <p>The National Electronic Injury Surveillance System (NEISS) is a Consumer Product Safety Commission probability sample of about 100 U.S. emergency departments. Each row is one visit. In 2025, about 410,000 sampled visits represented 16.5 million nationwide after weighting.</p>
-            <p>NEISS records age, injury and what happened after treatment, so we can compare ER visits across age groups. It records products associated with an injury. It cannot establish cause and misses care outside emergency departments.</p>
+            <p>Each record notes the patient’s age, the injury and what happened after treatment. It lists products associated with the injury, not their cause, and it does not track care requested aside from emergency departments.</p>
             <figure class="record">
               <div class="record-scroll" data-lenis-prevent>
                 <table class="record-table">
@@ -123,7 +132,6 @@
                 </table>
               </div>
               <blockquote>“47YOF C/O RIGHT LEG LACERATION. WAS GETTING INTO BED THIS EVENING AND TRIPPED HITTING HER LEFT LEG CONDITIONER THAT WAS ON THE FLOOR…”</blockquote>
-              <figcaption>One sampled visit, with beds and floors listed as associated products.</figcaption>
             </figure>
           </section>
         </article>

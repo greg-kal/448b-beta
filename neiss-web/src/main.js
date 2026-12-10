@@ -36,10 +36,9 @@ if (!reduceMotion) {
   addEventListener("resize", scheduleHero);
 }
 
-const defaultPreset = "Story picks";
+const defaultPreset = "Around the house";
 const presets = [
   [defaultPreset, storyPickCodes],
-  ["Around the house", [1807,1842,4076,4074,611,4057,1893,679,649,1884]],
   ["Team sports", [1205,1211,1267,5041,1266,5034,1270,1212]],
   ["Wheels & motors", [5040,5045,5022,5024,1333,5036,3286]],
   ["Kids at play", [1233,1244,3246,1395,1333,5040]],
@@ -91,7 +90,7 @@ async function startExplorer() {
   const toggleCustomItems = mountPickerRail(picker);
   function updateProducts() {
     const products = [...selected];
-    explorer.selectAll("[data-item-count]").text(`(${products.length})`);
+    explorer.selectAll("[data-item-count]").text(`${products.length} selected`);
     explorer.selectAll("[data-selection-status]").text(`${products.length} of ${model.all.length} items selected across all charts.`);
     updates.forEach(update => update(products));
   }
@@ -289,13 +288,12 @@ function scrollStory({copy, chart, onIntro, onStep, onDone, stacked = false}) {
 }
 
 // Life-cycle story: one dot walks each product through the age groups. Each preset brings its own
-// three products and copy; Story picks and custom selections use the default trio.
+// three products and copy; Around the house and custom selections use the default trio.
 function mountLifeStory(model) {
   const spec = model.charts.find(chart => chart.id === "life");
   const product = code => model.codes.indexOf(code);
   const casts = {
-    [defaultPreset]:    [1807, 649, 1211],  // floors, toilets, football
-    "Around the house": [1807, 4057, 649],  // floors, tables, toilets
+    [defaultPreset]:    [1807, 4057, 649],  // floors, tables, toilets
     "Team sports":      [1211, 5041, 1212], // football, baseball, golf
     "Wheels & motors":  [5024, 5022, 5040], // scooters, powered scooters, bicycles
     "Kids at play":     [1395, 1233, 1333], // toys, trampolines, skateboards
@@ -358,7 +356,6 @@ function mountFlowStory(model) {
   const featuredPlan = [all, {route: headInjury}, {route: fracture}, all];
   const plans = {
     [defaultPreset]:    featuredPlan,
-    "Around the house": [all, {body: 0}, {focus: 1842}, {route: [4057, 0, 2]}],
     "Team sports":      [all, {body: 5}, {focus: 1211}, {route: [1205, 5, 1]}],
     "Wheels & motors":  [all, {body: 0}, {focus: 1333}, {route: [5036, 2, 0]}],
     "Kids at play":     [all, {body: 0}, {focus: 1233}, {route: [1244, 2, 0]}],
@@ -582,10 +579,9 @@ function mountChart(container, spec, model) {
   const toolbarWrap = section.append("div").attr("class","toolbar-wrap");
   const toolbarInner = toolbarWrap.append("div").attr("class","toolbar-inner");
   toolbarInner.append("p").attr("class","customize-hint").text("Change these filters and/or timeline to customize this chart.");
-  if (spec.id === "flow") {
-    toolbarInner.append("div").attr("class","presets flow-presets").attr("data-presets","")
-      .attr("role","group").attr("aria-label","Product category presets");
-  }
+  // Every chart carries the category presets; they all drive the shared selection.
+  toolbarInner.append("div").attr("class","presets chart-presets").attr("data-presets","")
+    .attr("role","group").attr("aria-label","Product category presets");
   const toolbar = toolbarInner.append("div").attr("class","toolbar");
   const fields = toolbar.append("div").attr("class","controls");
   const controls = toolbar.append("div").attr("class","controls playback");
@@ -830,7 +826,7 @@ function mountChart(container, spec, model) {
     for (const key of ["inspect","focus"]) {
       const menu = dropdowns.get(key);
       if (!menu) continue;
-      const options = products.map(p => [p,`${model.shortName(p, 30)} (${model.codeLabel(p)})`]);
+      const options = products.map(p => [p, model.shortName(p, 30)]);
       if (!products.includes(state[key])) state[key] = key === "focus" ? -1 : products[0] ?? -1;
       setOptions(menu,key === "focus" ? [[-1,"Any selected product"],...options] : options);
       menu.property("disabled",!products.length);
