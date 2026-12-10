@@ -8,7 +8,11 @@ In 2006, adults 75 and older accounted for 8.4% of U.S. product-associated ER vi
 
 Over the same period, product-associated ER visits fell by 21% among teens ages 13–17.
 
-**Who gets hurt by everyday products, and how has that changed?**
+**How do visits change with age?**
+
+**Which products appear in the records?**
+
+**What injuries and care are recorded?**
 
 ## How injury patterns change with age
 
