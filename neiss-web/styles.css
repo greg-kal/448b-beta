@@ -282,13 +282,12 @@ em { font-style: normal; color: var(--accent-ink); }
   overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
   padding: 12px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--paper); box-shadow: 0 12px 36px rgb(0 0 0 / .12);
-  opacity: 0; visibility: hidden; pointer-events: none;
+  opacity: 0; pointer-events: none;
   transform: translateX(8px);
-  transition: opacity .18s var(--ease-out), transform .2s var(--ease-out), visibility 0s linear .2s;
+  transition: opacity .18s var(--ease-out), transform .2s var(--ease-out);
 }
 .picker-trigger[aria-expanded="true"] + .picker-panel {
-  opacity: 1; visibility: visible; pointer-events: auto; transform: none;
-  transition-delay: 0s;
+  opacity: 1; pointer-events: auto; transform: none;
 }
 .presets { display: grid; gap: 4px; }
 .preset {
@@ -296,6 +295,8 @@ em { font-style: normal; color: var(--accent-ink); }
   border: 1px solid transparent; background: transparent; color: var(--ink); cursor: pointer;
   transition: background-color .18s, border-color .18s;
 }
+.flow-presets { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; }
+:where(.flow-presets) .preset { border-color: var(--line); padding-inline: 5px; }
 .preset:hover { border-color: var(--ink); }
 .preset[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .item-picker { margin-block-start: 8px; border-block-start: 1px solid var(--line); }
@@ -387,7 +388,6 @@ em { font-style: normal; color: var(--accent-ink); }
 .field-search { flex: 1 1 16rem; }
 .time-field { flex: 1 1 14rem; }
 .chart [data-frame] { color: var(--ink); }
-.playback .field:not(.time-field) { flex: none; }
 .buttons { gap: 6px; }
 
 select, input[type="search"] {
@@ -441,7 +441,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var
 .gridline { stroke: var(--line); }
 .flow-label { paint-order: stroke; stroke: var(--paper); stroke-width: 4; stroke-linejoin: round; pointer-events: none; }
 .cursor-interaction { cursor: pointer; transition: opacity .2s; }
+.plot [role="button"]:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; opacity: 1; }
 .legend { font-size: .9rem; }
+[data-view="scatter"] .cursor-interaction { transition: none; }
 .text-small { font-size: .875rem; }
 .text-muted { color: var(--muted-ink); }
 .detail { font-variant-numeric: tabular-nums; font-size: .95rem; overflow-wrap: anywhere; text-align: center; text-wrap: balance; min-height: 3em; }
@@ -476,6 +478,16 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var
 @media (max-width: 720px) {
   .time-field { flex-basis: 100%; }
   .toolbar > .playback { flex-wrap: wrap; }
+  [data-view="flow"] .toolbar > .controls:first-child {
+    flex-basis: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+  }
+}
+@media (max-width: 480px) {
+  .flow-presets { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .flow-presets .preset { flex: none; }
 }
 @media (pointer: coarse) {
   .buttons button, .text-button, select, .item-choice, .preset { min-height: 44px; }

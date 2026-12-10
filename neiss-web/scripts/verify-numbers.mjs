@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {gunzipSync} from "node:zlib";
 import encoded from "../src/catalog.js";
+import encodedFlowPeriods from "../src/flow-periods.js";
 
-const {totals, series, codes, ages, paths, body, diagnosis} =
+const {totals, series, codes, ages, body, diagnosis} =
   JSON.parse(gunzipSync(Buffer.from(encoded, "base64")));
+const paths = JSON.parse(gunzipSync(Buffer.from(encodedFlowPeriods, "base64")));
 const first = 2006;
 const last = first + totals.length - 1;
 const ages75 = ages.indexOf("75+");
@@ -51,7 +53,7 @@ for (const [code, name] of examples) {
 const routes = paths.at(-1)[ages75].filter(([p, , , cases, weight]) =>
   codes[p] === 1807 && eligible(cases, weight)).sort((a, b) => b[4] - a[4]);
 for (const [, region, injury, , weight] of routes.slice(0, 2)) {
-  console.log(`Floors, 75+, 2021–2025: ${body[region]} → ${diagnosis[injury]}, ${n(weight)} visits`);
+  console.log(`Floors, 75+, ${last - 1}–${last}: ${body[region]} → ${diagnosis[injury]}, ${n(weight)} visits`);
 }
 
 // Catalog totals have no population or raw row counts. The Census inputs sum the July 1

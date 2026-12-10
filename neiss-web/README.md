@@ -15,6 +15,7 @@ Refresh `index.html` after rebuilding. `npm run watch` rebuilds the browser bund
 - `src/main.js` defines Lenis smooth scrolling, item presets, the shared picker, chart controls, and tooltips.
 - `src/charts.js` contains the three chart renderers and product taxonomy.
 - `src/catalog.js` contains the compressed aggregates carried over from the 2006–2025 visualization.
+- `src/flow-periods.js` contains overlapping two-year injury route estimates from the same annual files. Regenerate with `python3 scripts/build-flow-periods.py <directory-with-cleaned-neissYYYY.csv>`.
 - `fonts/` holds the self-hosted Manrope and Newsreader files.
 - `npm run check` draws every chart from the real data and fails if scatter dots land off-canvas.
 - `assets/app.js` is the generated browser bundle. Keep the assets directory next to `index.html`.

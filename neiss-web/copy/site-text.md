@@ -1,66 +1,66 @@
-# Age and injury
+# From trampolines to floors
 
-More of America’s product-associated ER visits now involve older adults. Floors, as tracked by the Consumer Product Safety Commission (CPSC), contribute a huge number to this tally.
+Tracking injuries throughout the American life
+
+What brings Americans to the ER changes with age. The products in their records range from trampolines in childhood to football in the teen years and floors in later life.
 
 In 2006, adults 75 and older accounted for 8.4% of U.S. product-associated ER visits. By 2025, their share had risen to 17.9%. That year alone, floors were associated with 1,241,569 visits among those adults.
 
-[Add contrasting fact that talks about younger populations]
+Over the same period, product-associated ER visits fell by 21% among teens ages 13–17.
 
-**Who gets hurt by everyday products, and do injuries change with age?**
+**Who gets hurt by everyday products, and how has that changed?**
 
-## The life cycle of a product
+## How injury patterns change with age
 
-Floors stand out in early childhood and reach their highest share among the oldest adults.
+Floors account for a large share of ER visits in early childhood. They account for their largest share among adults 75 and older.
 
-Toilets echo the same story; their share of visits rises across adulthood.
+Toilets show a steadier pattern. Their share of visits rises across adulthood.
 
-Football-related injuries peak in the teenage years. Floors reach a low point for the same age group.
+Football is most prominent in the teen years, when floors account for their smallest share of visits.
 
-What brings older adults to the ER when the floor is involved?
+For older adults, floors show up in a wide range of ER visits. Follow two of those routes.
 
-Share of emergency department visits iin a single year by age group.
+Compare the products associated with ER visits across age groups.
 
-## Where the injury lands
+## From product to injury
 
-Follow each band from the product to the body region and diagnosis recorded at the ER.
+### Where the injury lands
 
-Start with head and face injuries. The floor-associated route to an internal injury diagnosis represents 876,067 estimated visits among the oldest adults.
+Among adults 75 and older, two routes from the floor stand out. One leads to an internal injury of the head or face. The other leads to a fracture.
 
-The route through the torso and neck to fractures represents 548,083 estimated visits. This body region includes the lower trunk, where NEISS records hip injuries.
+In 2024–2025, an estimated 388,033 floor-associated visits in this age group followed the head and face route to an internal injury diagnosis.
 
-Both paths start at the floor. The full chart shows where the other products in this age group lead.
+Another 266,600 visits involved fractures in the torso and neck category, which includes the hips.
 
-### From product to injury
-
-Wider bands represent more estimated ER visits. Follow each band from the product to the primary body region and diagnosis recorded in the ER.
+Head injuries and fractures are two ways floors show up in older adults’ ER records. What happens after the visit also changes with age.
 
 ## Visit volume and hospital admission or transfer
 
-What happens after the ER visit also varies by age. 
+At ages 5–12, just 1.4% of product-associated ER visits in 2025 ended in hospital admission or transfer.
 
-In 2025, 32.9% of product-associated visits among adults 75 and older ended in a hospital admission or transfer.
+At ages 55–74, that share rose to 20.0%. Floor- and stair-associated visits were also more likely to end in admission or transfer than they were for children.
 
-That share was 20.0% at ages 55–74 and 1.4% at ages 5–12. When a floor was involved, it reached 41.7% among the oldest adults.
+Among adults 75 and older, 32.9% of product-associated visits ended in admission or transfer. For visits involving a floor, the share reached 41.7%.
 
-Across all ages, toilets, recliners, and floors were among the highest for products with at least 20,000 visits each (33.0%, 30.9%, and 29.0% respectively). Knives and basketball, for example, were much lower, at 1.7% and 1.9%.
+Across all ages, toilets (33.0%), recliners (30.9%) and floors (29.0%) ranked near the top for admission or transfer among products with at least 20,000 visits. Knives (1.7%) and basketball (1.9%) ranked much lower.
 
 Each dot is one product. Compare the number of visits with the share ending in admission or transfer to another hospital.
 
 ## Closing
 
-The shift was already underway by 2019. Among adults 75 and older, floor-associated ER visits had risen from 359,131 in 2006 to 738,357.
+The floor also shows how long the age shift has been underway. Among adults 75 and older, floor-associated ER visits rose from 359,131 in 2006 to 738,357 in 2019.
 
 By 2025, visits overall had risen 2.7× for adults 75 and older and 2.6× for adults ages 55–74. Visits fell by 5% at ages 0–4, 13% at ages 5–12, 21% at ages 13–17, and 5% at ages 18–34.
 
 Over the full period, the population 75 and older grew about 1.6×. Sample changes may partly explain the jump in all-age estimates from 12.7 million in 2023 to 16.5 million in 2025, so the earlier comparison is more conservative.
 
-The floor is part of daily life at every age. It now shows up more often in older adults’ ER records, and many of those visits end in further hospital care.
+From childhood to old age, both the products in ER records and the care people need change. Floors stand out in later life, when visits have grown and further hospital care is more common.
 
 ## What is NEISS?
 
 The National Electronic Injury Surveillance System (NEISS) is a Consumer Product Safety Commission probability sample of about 100 U.S. emergency departments. Each row is one visit. In 2025, about 410,000 sampled visits represented 16.5 million nationwide after weighting.
 
-NEISS records products associated with an injury. It cannot establish cause and misses care outside emergency departments.
+NEISS records age, injury and what happened after treatment, so we can compare ER visits across age groups. It records products associated with an injury. It cannot establish cause and misses care outside emergency departments.
 
 ### First record in the 2025 NEISS file, one column per field
 
@@ -106,31 +106,17 @@ The site withholds estimates below 20 sample cases or 1,200 weighted visits.
 
 ## Alternate preset text
 
-### Story picks
-
-#### Opening
-
-Soccer-associated visits peak in the teenage years. Switch presets or choose your own items to compare the age patterns.
-
-#### Life cycle
-
-Sofas and couches account for their largest share of visits in early childhood.
-
-Ladder-associated visits become more prominent in middle age.
-
-Rugs are most prominent at the youngest and oldest ends of the chart.
-
-The age at which visits peak depends on the object.
-
-#### Injury flow
-
-Head and face injuries account for a wide band for several household products.
-
-Soccer-associated visits span the body, with routes to both the upper and lower limbs.
-
-Follow knife-associated visits from wrist and hand injuries to cuts.
-
 ### Around the house
+
+#### Visit volume and admission
+
+For children, floors and stairs sit near the low end of the admission scale; household products start from different visit volumes.
+
+By ages 55–74, floors, beds and toilets rise on the admission axis.
+
+For adults 75 and older, floors and toilets sit high together; stairs and beds show other routes through later life.
+
+Across all ages, compare floors and toilets with beds, chairs and stairs. Visit volume and admission share tell different stories.
 
 #### Opening
 
@@ -154,6 +140,16 @@ Follow table-associated visits from head and face injuries to cuts.
 
 ### Team sports
 
+#### Visit volume and admission
+
+Football and soccer anchor the younger-age plot, with low admission shares among their product-associated visits.
+
+By ages 55–74, golf is the only selected sport visible above the display minimum.
+
+For adults 75 and older, golf remains a sparse later-life comparison as most selected sports fall below the display minimum.
+
+Across all ages, basketball, football, soccer, baseball and golf spread across both axes: visit volume and admission share.
+
 #### Opening
 
 Football and baseball stand out in the teenage years. Golf peaks later.
@@ -175,6 +171,16 @@ Football-associated visits reach both head and limb injuries.
 Follow basketball-associated visits from ankle and foot injuries to sprains and strains.
 
 ### Wheels & motors
+
+#### Visit volume and admission
+
+Bicycles and powered scooters appear in the younger-age view, with different visit volumes and admission shares.
+
+By ages 55–74, several selected rides are visible, each with its own admission share.
+
+Among adults 75 and older, bicycles are the only selected ride above the display minimum.
+
+Across all ages, compare bicycle visit volume with the admission shares for ATVs and powered rides.
 
 #### Opening
 
@@ -198,6 +204,16 @@ Follow the shoulder and arm fracture route for the selected motorized ride.
 
 ### Kids at play
 
+#### Visit volume and admission
+
+Trampolines, climbing frames and bicycles anchor the younger-age plot, with different visit volumes and admission shares.
+
+The selected play items thin out by ages 55–74; bicycles extend the comparison into adulthood.
+
+By ages 75 and older, bicycles are the only selected item above the display minimum.
+
+Across ages, bicycles bridge the selection; play-equipment visits are concentrated earlier in life.
+
 #### Opening
 
 Swings and trampolines stand out in school-age childhood.
@@ -219,6 +235,16 @@ Trampoline-associated visits connect to injuries across the body.
 Follow the shoulder and arm fracture route for the highlighted playground equipment.
 
 ### Kitchen & sharp
+
+#### Visit volume and admission
+
+At ages 5–12, none of the selected kitchen items clears the outcome display minimum, leaving a sparse plot.
+
+By ages 55–74, refrigerators and tableware are visible, with admission share distinct from visit volume.
+
+For adults 75 and older, drinking glasses, tableware and refrigerators appear with higher admission shares.
+
+Across all ages, knives account for more visits than any other selected kitchen item, while their admission share stays low.
 
 #### Opening
 

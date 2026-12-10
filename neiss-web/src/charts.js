@@ -1,13 +1,42 @@
 import { scaleLinear, select as d3select, easeCubicInOut } from "d3";
 
-export const greyWaveCodes = [1807, 1842, 4076, 649, 611, 4074, 670, 676, 1211, 1233];
-const scatterLabels = new Map([[649, "Toilets"], [1807, "Floors"], [670, "Recliners"], [464, "Knives"], [1205, "Basketball"]]);
+export const storyPickCodes = [1807, 1842, 4076, 649, 611, 4074, 670, 676, 1211, 1233];
+export const scatterStoryAges = [2, 6, 7, 0];
+export const scatterStoryLabels = {
+  "Story picks": [649, 1807, 670],
+  "Around the house": [1807, 1842, 4076, 649, 4074],
+  "Team sports": [1205, 1211, 1267, 5041, 1212],
+  "Wheels & motors": [5040, 5045, 5022, 5024, 3286],
+  "Kids at play": [1233, 1244, 3246, 1395, 5040],
+  "Kitchen & sharp": [464, 836, 478, 474, 276],
+};
+const scatterLabels = new Map([
+  [649, "Toilets"], [1807, "Floors"], [670, "Recliners"], [464, "Knives"], [1205, "Basketball"],
+  [1842, "Stairs"], [4076, "Beds"], [4074, "Chairs"], [1267, "Soccer"], [5041, "Baseball"],
+  [1212, "Golf"], [5040, "Bicycles"], [5045, "E-bikes"], [5022, "Powered scooters"],
+  [5024, "Scooters"], [3286, "ATVs"], [1233, "Trampolines"], [1244, "Climbing frames"],
+  [3246, "Swings"], [1395, "Toys"], [836, "Utility knives"], [478, "Drinking glasses"],
+  [474, "Tableware"], [276, "Refrigerators"],
+]);
+const scatterPalette = [
+  "light-dark(#1f5eab, #80b7ff)",
+  "light-dark(#9c4f05, #ffaf65)",
+  "light-dark(#1b775a, #69dfad)",
+  "light-dark(#983486, #f188d7)",
+  "light-dark(#806400, #f5dd58)",
+  "light-dark(#5e489b, #b49bfa)",
+  "light-dark(#ab263c, #ff778b)",
+  "light-dark(#087586, #72dae9)",
+  "light-dark(#527123, #b5d96b)",
+  "light-dark(#5e493f, #e7c6a4)",
+];
 
-export function makeExplorer(D) {
+export function makeExplorer(D, flowPeriods) {
   const empty = [-1, 0, 0, 0];
-  const defaults = greyWaveCodes
+  const defaults = storyPickCodes
     .map((code) => D.codes.indexOf(code))
     .filter((i) => i >= 0);
+  const storyDotColors = new Map(defaults.map((p, i) => [p, scatterPalette[i]]));
   D.series = D.series.map((year) =>
     year.map((records) => {
       const row = Array(D.codes.length).fill(empty);
@@ -16,7 +45,7 @@ export function makeExplorer(D) {
     }),
   );
   const years = D.series.map((_, i) => 2006 + i);
-  const periods = ["2006–2010", "2011–2015", "2016–2020", "2021–2025"];
+  const periods = years.slice(1).map((year) => `${year - 1}–${year}`);
   const yearOptions = years.map(String);
   const fmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
   const compact = new Intl.NumberFormat("en-US", {
@@ -78,31 +107,6 @@ export function makeExplorer(D) {
   const label = (x, y, value, anchor = "start", cls = "", extra = "") =>
     `<text x="${x}" y="${y}" text-anchor="${anchor}" class="${cls}" ${extra}>${esc(value)}</text>`;
   const tooltip = (value) => `data-tooltip="${esc(value)}"`;
-  const countMax =
-    Math.ceil(
-      D.series.reduce(
-        (max, y) =>
-          Math.max(max, ...y.map((a) => Math.max(...a.map((r) => r[1])))),
-        0,
-      ) / 500000,
-    ) * 500000;
-  const outcomeMax = Math.min(
-    100,
-    Math.max(
-      10,
-      Math.ceil(
-        Math.max(
-          ...D.series.flatMap((y) =>
-            y.flatMap((a) =>
-              a
-                .filter((r) => adequate(r) && eligible(r[2], r[3]))
-                .map((r) => percent(r[3], r[1])),
-            ),
-          ),
-        ) / 10,
-      ) * 10,
-    ),
-  );
   const filters = {
     age: () => select("age", "Age group", items(D.ages)),
     metric: () =>
@@ -221,7 +225,6 @@ export function makeExplorer(D) {
   charts.push({
     id: "flow",
     title: "From product to injury",
-    note: "Wider bands represent more estimated ER visits. Follow each band from the product to the primary body region and diagnosis recorded in the ER.",
     frames: periods,
     frameLabel: "Period",
     defaults: { age: 0, focus: -1, body: -1, diagnosis: -1 },
@@ -235,16 +238,18 @@ export function makeExplorer(D) {
       ]),
     ],
     draw(w, s, inspected, fit = Infinity) {
-      const guided = Boolean(s.storyRoutes);
+      const storyRoutes = s.storyRoutes?.filter(([product]) => s.products.includes(product));
+      const guided = Boolean(storyRoutes?.length);
+      const matchesStory = (p, b, d) =>
+        storyRoutes.some(([product, body, diagnosis]) => p === product && b === body && d === diagnosis);
       const routes = (frame) =>
-        D.paths[frame][s.age].filter(
+        flowPeriods[frame][s.age].filter(
           ([p, b, d]) =>
             s.products.includes(p) &&
-            (guided
-              ? s.storyRoutes.some(([product, body, diagnosis]) => p === product && b === body && d === diagnosis)
-              : (s.focus === -1 || s.focus === p) &&
-                (s.body === -1 || s.body === b) &&
-                (s.diagnosis === -1 || s.diagnosis === d)),
+            (!guided || matchesStory(p, b, d)) &&
+            (s.focus === -1 || s.focus === p) &&
+            (s.body === -1 || s.body === b) &&
+            (s.diagnosis === -1 || s.diagnosis === d),
         );
       const shown = routes(s.frame);
       const bandGroups = [new Map(), new Map()];
@@ -279,17 +284,11 @@ export function makeExplorer(D) {
               `Routes, ${periods[s.frame]}, ${D.ages[s.age]}`,
             )
           : "<p>No available routes.</p>";
-      if (!shown.length)
-        return {
-          plot: "",
-          table: data,
-          detail: "No routes meet the display thresholds for this selection.",
-        };
       const top = 38,
         preferredGap = guided ? 36 : 21,
         nodeW = 8,
         thinnest = 5,
-        tallest = guided ? 318 : 1600;
+        tallest = guided || s.intro ? 365 : 1600;
       const widest = Math.max(...totals.map((m) => m.size));
       // Height needed so the smallest node in a period is at least `thinnest` px tall.
       const needed = (frame) => {
@@ -300,13 +299,13 @@ export function makeExplorer(D) {
           sum += v;
         }
         if (!sum) return 0;
-        const fixed =
-          top + 14 + (Math.max(...sums.map((m) => m.size)) - 1) * preferredGap;
+        const columns = Math.max(...sums.map((m) => m.size));
+        const fixed = top + 14 + (columns - 1) * preferredGap;
         const smallest = Math.min(...sums.flatMap((m) => [...m.values()]));
         return (
           fixed +
           Math.max(
-            Math.max(365, top + 100 + widest * preferredGap) - fixed,
+            Math.max(365, top + 100 + columns * preferredGap) - fixed,
             (sum * thinnest) / smallest,
           )
         );
@@ -319,13 +318,33 @@ export function makeExplorer(D) {
           Math.min(tallest, fit, Math.max(...periods.map((_, f) => needed(f)))),
         ),
       );
-      const room = height - top - 14;
-      // Leave room for the bands even when a large selection must fit a short viewport.
-      const gap = Math.min(preferredGap, (room * 2) / (3 * Math.max(1, widest - 1)));
-      const scale = (room - (widest - 1) * gap) / overall;
       const left = w < 475 ? 72 : 94,
         right = w < 475 ? 113 : 130;
       const xs = [left, (left + w - right) / 2, w - right];
+      const heads = [
+        label(left - 4, 17, "Product", "end", "text-small"),
+        label(xs[1] + 4, 17, "Body region", "middle", "text-small"),
+        label(w - 1, 17, "Diagnosis", "end", "text-small"),
+      ].join("");
+      if (!shown.length) {
+        return {
+          plot: svg(w, height, "No injury routes shown", heads +
+            label(w / 2, height / 2, "No routes match these filters.", "middle") +
+            label(w / 2, height / 2 + 24, "Try a different period or filter.", "middle", "text-small")),
+          table: data,
+          detail: "No routes meet the display thresholds for this selection.",
+        };
+      }
+      const room = height - top - 14;
+      // Leave room for the bands even when a large selection must fit a short viewport.
+      const rows = guided ? storyRoutes.length : widest;
+      const gap = Math.min(preferredGap, (room * 2) / (3 * Math.max(1, rows - 1)));
+      const context = guided
+        ? flowPeriods[s.frame][s.age].reduce((sum, [p, b, d, , visits]) => sum + (matchesStory(p, b, d) ? visits : 0), 0)
+        : overall;
+      // Keep band widths comparable when a story beat isolates one of the routes.
+      const scale = ((room - (rows - 1) * gap) / context) * (guided ? .7 : 1);
+      const inset = Math.max(0, (room - overall * scale - (widest - 1) * gap) / 2);
       const names = [D.products, D.body, D.diagnosis];
       const short = [
         D.products,
@@ -348,9 +367,9 @@ export function makeExplorer(D) {
           "Other",
         ],
       ];
-      const diagnosisOrder = s.storyRoutes?.map(([, , diagnosis]) => diagnosis);
+      const diagnosisOrder = storyRoutes?.map(([, , diagnosis]) => diagnosis);
       const layout = totals.map((map, column) => {
-        let y = top + ((widest - map.size) * gap) / 2;
+        let y = top + inset + ((widest - map.size) * gap) / 2;
         const nodes = new Map();
         // Keep the story's diagnoses in the order of their body regions so the two bands do not cross.
         const order = column === 2 && guided ? i => diagnosisOrder.indexOf(i) : i => i;
@@ -363,7 +382,7 @@ export function makeExplorer(D) {
       let ribbons = "",
         marks = "",
         description = guided
-          ? `Selected floor-associated routes · Ages ${D.ages[s.age]} · ${periods[s.frame]}`
+          ? `${shortProduct(storyRoutes[0][0], 24)} · ${D.ages[s.age]} · ${periods[s.frame]}`
           : `${num(overall)} estimated product–visit associations shown · ${D.ages[s.age]}`;
       // Two-step drill-down. Click a product → body stream ("0-p-b") to light that pair's routes on the right;
       // then click one of those ("r-p-b-d") to isolate a single product → body → diagnosis route.
@@ -405,7 +424,7 @@ export function makeExplorer(D) {
                 ? 0.2
                 : guided ? 0.66 : 0.32;
           const bandColor = i === 0 ? flowColors.get(a)
-            : guided ? flowColors.get(s.storyRoutes[0][0]) : "var(--viz-series-2, var(--primary))";
+            : guided ? flowColors.get(storyRoutes[0][0]) : "var(--viz-series-2, var(--primary))";
           ribbons += `<path d="M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}" fill="none" stroke="${bandColor}" stroke-width="${thick}" opacity="${opacity}" class="cursor-interaction" data-mark="link:${mark}" ${i && pair ? "" : tooltip(text)}/>`;
         }
       });
@@ -449,20 +468,16 @@ export function makeExplorer(D) {
               title,
               i === 0 ? "end" : i === 1 ? "middle" : "start",
               "flow-label text-small",
+              `data-mark="node-label:${i}-${k}"`,
             );
         }
       });
-      const heads = [
-        label(left - 4, 17, "Product", "end", "text-small"),
-        label(xs[1] + 4, 17, "Body region", "middle", "text-small"),
-        label(w - 1, 17, "Diagnosis", "end", "text-small"),
-      ].join("");
       return {
         plot: svg(
           w,
           height,
           `Product to body region to diagnosis, ${periods[s.frame]}, ${D.ages[s.age]}. ${description}. The table lists complete routes.`,
-          heads + (s.intro ? "" : ribbons) + marks,
+          heads + ribbons + marks,
         ),
         detail: description,
         table: data,
@@ -470,19 +485,20 @@ export function makeExplorer(D) {
     },
   });
 
+  const tick = (key, marks) => `<g data-mark="axis-${key}" pointer-events="none" data-fade>${marks}</g>`;
   function axis(w, h, xTicks, yTicks, x, y, left, bottom, xName, yName) {
     let marks =
       label(left, 14, yName, "start", "axis-label text-small") +
       label((left + w) / 2, h - 3, xName, "middle", "axis-label text-small");
     for (const [v, name] of yTicks) {
       marks +=
-        line(left, y(v), w - 15, y(v)) +
-        label(left - 5, y(v) + 4, name, "end", "text-small");
+        tick(`y:${v}`, line(left, y(v), w - 15, y(v)) +
+          label(left - 5, y(v) + 4, name, "end", "text-small"));
     }
     for (const [v, name] of xTicks) {
       marks +=
-        line(x(v), bottom, x(v), bottom + 4) +
-        label(x(v), bottom + 17, name, "middle", "text-small");
+        tick(`x:${v}`, line(x(v), bottom, x(v), bottom + 4) +
+          label(x(v), bottom + 17, name, "middle", "text-small"));
     }
     return marks;
   }
@@ -493,36 +509,39 @@ export function makeExplorer(D) {
     note: "Each dot is one product. Compare the number of visits with the share ending in admission or transfer to another hospital.",
     frames: yearOptions,
     frameLabel: "Year",
-    defaults: { age: 0, inspect: defaults[0] },
+    defaults: { age: 0, inspect: defaults[0], guided: false },
     filters: [filters.age()],
     draw(w, s) {
       const h = 313,
         bottom = h - 44,
         left = 47,
         right = 35;
-      const x = scaleLinear([0, countMax], [left, w - right]);
-      const y = scaleLinear([0, outcomeMax], [bottom, 25]);
-      const xt = [0, countMax / 4, countMax / 2, (countMax * 3) / 4, countMax];
-      const yt = Array.from({ length: 5 }, (_, i) => [
-        (i * outcomeMax) / 4,
-        `${(i * outcomeMax) / 4}%`,
-      ]);
-      const entries = s.products.map((p) => [p, D.series[s.frame][s.age][p]]);
       const valid = (r) => adequate(r) && eligible(r[2], r[3]);
+      const entriesFor = (age) => s.products.map((p) => [p, D.series[s.frame][age][p]]);
+      const entries = entriesFor(s.age);
+      const plotted = entries.filter(([, r]) => valid(r));
+      const countMax = Math.max(1000, ...plotted.map(([, r]) => r[1]));
+      // The guided age comparisons share a vertical scale so a low share reads as low.
+      const outcomes = s.guided ? scatterStoryAges.flatMap(entriesFor).filter(([, r]) => valid(r)) : plotted;
+      const outcomeMax = Math.max(5, ...outcomes.map(([, r]) => percent(r[3], r[1])));
+      const x = scaleLinear([0, countMax * 1.06], [left, w - right]).nice(4);
+      const y = scaleLinear([0, Math.min(100, outcomeMax * 1.08)], [bottom, 25]).nice(4);
       let marks = axis(
         w,
         h,
-        xt.map((v) => [v, compact.format(v)]),
-        yt,
+        x.ticks(w < 390 ? 3 : 4).map((v) => [v, compact.format(v)]),
+        y.ticks(4).map((v) => [v, `${v}%`]),
         x,
         y,
         left,
         bottom,
-        "Estimated visits",
+        `Estimated visits · ${s.age === 0 ? D.ages[s.age] : `Ages ${D.ages[s.age]}`}`,
         "Share admitted or transferred",
       );
       if (s.intro) return {plot: svg(w, h, "Visit volume and admission scatterplot axes", marks), detail: ""};
-      const plotted = entries.filter(([, r]) => valid(r));
+      // Assign colors from the selection so a product keeps its color as age and year change.
+      const unusedColors = scatterPalette.filter((_, i) => !s.products.includes(defaults[i]));
+      const dotColors = new Map(s.products.map(p => [p, storyDotColors.get(p) ?? unusedColors.shift() ?? flowColors.get(p)]));
       const points = plotted.map(([p, r]) => [
         p,
         r,
@@ -533,10 +552,11 @@ export function makeExplorer(D) {
       const textBox = [];
       for (const [p, r, cx, cy] of points) {
         const active = p === s.inspect;
-        const tip = `${D.products[p]} · ${num(r[1])} estimated visits · ${pct(percent(r[3], r[1]))} admitted or transferred`;
-        marks += `<circle cx="${cx}" cy="${cy}" r="${active ? 7 : 5}" fill="${color(p)}" ${active ? 'stroke="var(--foreground)" stroke-width="1.5"' : ""} class="cursor-interaction" ${tooltip(tip)} data-mark="inspect:${p}"/>`;
+        const tip = `${D.products[p]} · ${D.ages[s.age]} · ${num(r[1])} estimated visits · ${pct(percent(r[3], r[1]))} admitted or transferred`;
+        marks += `<circle cx="${cx}" cy="${cy}" r="${active ? 7 : 5}" fill="${dotColors.get(p)}" ${active ? 'stroke="var(--foreground)" stroke-width="1.5"' : ""} class="cursor-interaction" ${tooltip(tip)} data-mark="inspect:${p}" data-fade/>`;
       }
-      for (const [p, , cx, cy] of points.filter(([p]) => scatterLabels.has(D.codes[p])).sort(
+      const labelCodes = new Set(s.storyLabels ?? [649, 1807, 670, 464, 1205]);
+      for (const [p, , cx, cy] of points.filter(([p]) => labelCodes.has(D.codes[p]) && scatterLabels.has(D.codes[p])).sort(
         (a, b) =>
           (b[0] === s.inspect) - (a[0] === s.inspect) || b[1][1] - a[1][1],
       )) {
@@ -566,7 +586,7 @@ export function makeExplorer(D) {
           ) ?? positions[0];
         if (yy === undefined) continue;
         textBox.push([start, yy, width]);
-        marks += label(start, yy, name, "start", "text-small flow-label scatter-label", `data-mark="label:${p}"`);
+        marks += label(start, yy, name, "start", "text-small flow-label scatter-label", `data-mark="label:${p}" data-fade`);
       }
       const withheld = entries.length - plotted.length;
       const detail = selected
@@ -578,7 +598,7 @@ export function makeExplorer(D) {
         plot: svg(
           w,
           h,
-          `Scatterplot for ${years[s.frame]}, ${D.ages[s.age]}. ${plotted.length} products shown. The data table lists the plotted estimates.`,
+          `Scatterplot for ${years[s.frame]}, ${D.ages[s.age]}. ${plotted.length} products shown.`,
           marks,
         ),
         legend: withheld
@@ -610,8 +630,8 @@ export function makeExplorer(D) {
   // the line from the youngest age group to the oldest.
   charts.unshift({
     id: "life",
-    title: "The life cycle of a product",
-    note: "Share of emergency department visits in a single year by age group. Use Show to switch to estimated visit counts.",
+    title: "How injury patterns change with age",
+    note: "Compare the products associated with ER visits across age groups.",
     frames: yearOptions,
     frameLabel: "Year",
     defaults: { metric: "share", inspect: defaults[0], trace: null },
@@ -666,18 +686,18 @@ export function makeExplorer(D) {
         );
       for (const t of y.ticks(4))
         marks +=
-          line(left, y(t), w - right + 8, y(t)) +
+          tick(`y:${s.metric}:${t}`, line(left, y(t), w - right + 8, y(t)) +
           label(
             left - 8,
             y(t) + 4,
             s.metric === "share" ? `${t}%` : compact.format(t),
             "end",
             "text-small",
-          );
+          ));
       ages.forEach((age, i) => {
         marks += label(x(i), bottom + 20, age, "middle", "text-small");
       });
-      if (s.intro) return {plot: svg(w, h, "Product life-cycle chart axes", marks), detail: ""};
+      if (s.intro) return {plot: svg(w, h, "Products in ER visits by age, chart axes", marks), detail: ""};
       const path = (pts) =>
         pts
           .map((d, k) => `${k ? "L" : "M"}${d.x.toFixed(1)},${d.y.toFixed(1)}`)
@@ -845,7 +865,7 @@ export function makeExplorer(D) {
         plot: svg(
           w,
           h,
-          `Life cycle chart, ${years[s.frame]}: ${detail}`,
+          `Products in ER visits by age, ${years[s.frame]}: ${detail}`,
           marks,
         ),
         legend: "",
@@ -855,7 +875,7 @@ export function makeExplorer(D) {
           table(
             ["Product", ...ages],
             rows,
-            `Life cycle by age, ${years[s.frame]}`,
+            `Products in ER visits by age, ${years[s.frame]}`,
           ),
       };
     },

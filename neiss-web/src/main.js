@@ -1,6 +1,7 @@
-import {select, easeCubicOut} from "d3";
+import {select, easeCubicInOut, easeCubicOut} from "d3";
 import encodedCatalog from "./catalog.js";
-import {greyWaveCodes, makeExplorer} from "./charts.js";
+import encodedFlowPeriods from "./flow-periods.js";
+import {storyPickCodes, scatterStoryLabels, makeExplorer, scatterStoryAges} from "./charts.js";
 import Lenis from "lenis";
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -35,9 +36,9 @@ if (!reduceMotion) {
   addEventListener("resize", scheduleHero);
 }
 
+const defaultPreset = "Story picks";
 const presets = [
-  ["The grey wave", greyWaveCodes],
-  ["Story picks", [1807,1842,4076,4074,5040,1205,1211,1267,464]],
+  [defaultPreset, storyPickCodes],
   ["Around the house", [1807,1842,4076,4074,611,4057,1893,679,649,1884]],
   ["Team sports", [1205,1211,1267,5041,1266,5034,1270,1212]],
   ["Wheels & motors", [5040,5045,5022,5024,1333,5036,3286]],
@@ -70,19 +71,24 @@ function savedCodes() {
   }
 }
 
-async function startExplorer() {
-  const bytes = Uint8Array.from(atob(encodedCatalog), char => char.charCodeAt(0));
+function decodeCatalog(encoded) {
+  const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-  const model = makeExplorer(await new Response(stream).json());
+  return new Response(stream).json();
+}
+
+async function startExplorer() {
+  const [catalog, flowPeriods] = await Promise.all([decodeCatalog(encodedCatalog), decodeCatalog(encodedFlowPeriods)]);
+  const model = makeExplorer(catalog, flowPeriods);
   const saved = savedCodes();
   let selected = new Set(saved ? model.all.filter(p => saved.includes(model.codes[p])) : model.defaults);
   const explorer = select("#explorer").property("hidden", false);
   const updates = model.charts.map(spec => mountChart(explorer.select("#charts"), spec, model));
   const setLifePreset = mountLifeStory(model);
   const setScrollyPreset = mountFlowStory(model);
-  mountScatterStory(model);
+  const setScatterPreset = mountScatterStory(model);
   const picker = orderCharts();
-  mountPickerRail(picker);
+  const toggleCustomItems = mountPickerRail(picker);
   function updateProducts() {
     const products = [...selected];
     explorer.selectAll("[data-item-count]").text(`(${products.length})`);
@@ -95,11 +101,8 @@ async function startExplorer() {
     .on("click", (_, [, products]) => setSelected(new Set(products)));
   // "Custom" opens the item picker and reads as chosen when the selection matches no preset.
   const customButtons = explorer.selectAll("[data-presets]").append("button")
-    .attr("type","button").attr("class","preset preset-custom").text("Custom")
-    .on("click", () => {
-      const editor = picker.querySelector(".item-picker");
-      editor.open = !editor.open;
-    });
+    .attr("type","button").attr("class","preset preset-custom").attr("aria-controls","items")
+    .text("Custom").on("click", toggleCustomItems);
   const syncPresets = () => {
     let matched = false;
     presetButtons.attr("aria-pressed", ([, products]) => {
@@ -112,6 +115,7 @@ async function startExplorer() {
     const active = presetSets.find(([, products]) => products.length === selected.size && products.every(p => selected.has(p)))?.[0];
     setScrollyPreset(active);
     setLifePreset(active);
+    setScatterPreset(active);
   };
   const refreshPicker = mountPicker(select(picker.querySelector(".item-picker")), model, () => selected, setSelected);
   function setSelected(next) {
@@ -150,6 +154,7 @@ function orderCharts() {
 function mountPickerRail(picker) {
   const trigger = picker.querySelector(".picker-trigger");
   const panel = picker.querySelector(".picker-panel");
+  const editor = picker.querySelector(".item-picker");
   let pinned = false;
   function setOpen(open) {
     trigger.setAttribute("aria-expanded", String(open));
@@ -183,6 +188,22 @@ function mountPickerRail(picker) {
   new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting) close();
   }).observe(trigger);
+  return () => {
+    editor.open = panel.inert || !editor.open;
+    if (editor.open) {
+      pinned = true;
+      setOpen(true);
+      requestAnimationFrame(() => {
+        if (!editor.open || panel.inert) return;
+        const search = editor.querySelector("[data-item-search]");
+        const field = search.getBoundingClientRect();
+        const bounds = panel.getBoundingClientRect();
+        if (field.top < bounds.top) panel.scrollTop += field.top - bounds.top - 8;
+        else if (field.bottom > bounds.bottom) panel.scrollTop += field.bottom - bounds.bottom + 8;
+        search.focus({preventScroll: true});
+      });
+    }
+  };
 }
 
 // A scroll story: the copy's paragraphs scroll past a pinned chart and each one sets the chart's view.
@@ -273,8 +294,7 @@ function mountLifeStory(model) {
   const spec = model.charts.find(chart => chart.id === "life");
   const product = code => model.codes.indexOf(code);
   const casts = {
-    "The grey wave":     [1807, 649, 1211],
-    "Story picks":      [679, 4078, 676],   // sofas, ladders, rugs
+    [defaultPreset]:    [1807, 649, 1211],  // floors, toilets, football
     "Around the house": [1807, 4057, 649],  // floors, tables, toilets
     "Team sports":      [1211, 5041, 1212], // football, baseball, golf
     "Wheels & motors":  [5024, 5022, 5040], // scooters, powered scooters, bicycles
@@ -284,7 +304,7 @@ function mountLifeStory(model) {
   const copy = document.querySelector("#life-copy");
   const templates = new Map([...copy.querySelectorAll("template[data-life]")].map(t =>
     [t.dataset.life, [...t.content.querySelectorAll("p")].map(p => p.innerHTML)]));
-  let name = "Story picks";
+  let name = defaultPreset;
   const cast = () => casts[name].map(product);
   // Steps: each of the three products walks its own line (the labelled dot appears at the youngest age,
   // then sets off), then all three appear together.
@@ -305,11 +325,11 @@ function mountLifeStory(model) {
   });
   const originals = story.paragraphs.map(p => p.innerHTML);
   return preset => {
-    const next = templates.has(preset) ? preset : "Story picks";
+    const next = templates.has(preset) ? preset : defaultPreset;
     if (next === name) return;
     name = next;
     story.paragraphs.forEach((p, i) => {
-      const html = next === "Story picks" ? originals[i] : templates.get(next)[i];
+      const html = next === defaultPreset ? originals[i] : templates.get(next)[i];
       // A version without a closing paragraph hides that step (and the all-lines view that goes with it).
       p.hidden = html === undefined;
       swapCopy(p, html);
@@ -329,42 +349,43 @@ function mountFlowStory(model) {
   const chart = document.querySelector('[data-view="flow"]');
   const product = code => model.codes.indexOf(code);
   // Flow indices — body: 0 Head & face, 2 Shoulder & arm, 3 Wrist & hand, 5 Ankle & foot;
-  // diagnosis: 0 Fracture, 1 Sprain / strain, 2 Cut. `route` highlights that product → body →
-  // diagnosis stream exactly as if it had been clicked.
+  // diagnosis: 0 Fracture, 1 Sprain / strain, 2 Cut. `route` keeps only that product → body → diagnosis.
   const all = {};
   const headInjury = [1807, 0, 5];
   const fracture = [1807, 1, 0];
   const featuredRoutes = [headInjury, fracture].map(([code, body, diagnosis]) => [product(code), body, diagnosis]);
-  const greyWave = [all, {route: headInjury}, {route: fracture}, all];
+  const featuredProducts = [product(1807)];
+  const featuredPlan = [all, {route: headInjury}, {route: fracture}, all];
   const plans = {
-    "The grey wave":     greyWave,
-    "Story picks":      [all, {body: 0}, {focus: 1267}, {route: [464, 3, 2]}],
+    [defaultPreset]:    featuredPlan,
     "Around the house": [all, {body: 0}, {focus: 1842}, {route: [4057, 0, 2]}],
     "Team sports":      [all, {body: 5}, {focus: 1211}, {route: [1205, 5, 1]}],
     "Wheels & motors":  [all, {body: 0}, {focus: 1333}, {route: [5036, 2, 0]}],
     "Kids at play":     [all, {body: 0}, {focus: 1233}, {route: [1244, 2, 0]}],
     "Kitchen & sharp":  [all, {body: 3}, {focus: 276},  {route: [478, 3, 2]}],
   };
-  const toPatch = view => ({
-    focus: view.focus ? product(view.focus) : -1, body: view.body ?? -1, diagnosis: -1,
-    inspected: view.route ? `r-${product(view.route[0])}-${view.route[1]}-${view.route[2]}` : undefined,
-  });
   const copy = document.querySelector("#injury-copy");
-  const templates = new Map([...copy.querySelectorAll("template[data-scrolly]")].map(t =>
-    [t.dataset.scrolly, [...t.content.querySelectorAll("p")].map(p => p.innerHTML)]));
-  let plan = plans["Story picks"];
+  const otherOpening = copy.querySelector("template[data-flow-opening]").content.querySelector("p").innerHTML;
+  const templates = new Map(Array.from(copy.querySelectorAll("template[data-scrolly]"), t => [
+    t.dataset.scrolly, [otherOpening, ...Array.from(t.content.querySelectorAll("p"), p => p.innerHTML)],
+  ]));
+  let plan = featuredPlan;
   function apply(view, guided, intro = false) {
     chart.classList.toggle("is-guided", guided);
+    spec.setStory(guided ? featuredProducts : null);
+    const [code, body, diagnosis] = view.route ?? [];
     spec.apply({
-      age: plan === greyWave ? 7 : 0,
+      age: plan === featuredPlan ? 7 : 0,
       intro,
-      storyRoutes: guided ? featuredRoutes : undefined,
-      ...toPatch(view),
+      storyRoutes: guided ? featuredRoutes : view.route ? [[product(code), body, diagnosis]] : undefined,
+      focus: view.focus ? product(view.focus) : -1,
+      body: body ?? view.body ?? -1,
+      diagnosis: diagnosis ?? -1,
       frame: spec.frames.length - 1,
     });
   }
-  const show = index => apply(plan[index], plan === greyWave);
-  const showIntro = () => apply(all, plan === greyWave, true);
+  const show = index => apply(plan[index], plan === featuredPlan);
+  const showIntro = () => apply(all, false, true);
   const explore = () => apply(all, false);
   const story = scrollStory({copy, chart, onIntro: showIntro, onStep: show, onDone: done => {
     if (done) explore();
@@ -379,33 +400,42 @@ function mountFlowStory(model) {
   });
   chart.querySelector(".data").before(exploreButton);
   const originals = story.paragraphs.map(p => p.innerHTML);
-  // A preset swaps paragraphs 2–4 for that set's copy (Story picks and custom selections keep the
-  // original) and re-points the chart at the paragraph being read.
   return name => {
-    const next = templates.has(name) ? name : "Story picks";
+    const next = templates.has(name) ? name : defaultPreset;
     if (plan === plans[next]) return;
-    const wasGuided = plan === greyWave;
+    const wasGuided = plan === featuredPlan;
     plan = plans[next];
-    story.paragraphs.slice(1).forEach((p, i) => {
-      const html = next === "Story picks" ? originals[i + 1] : templates.get(next)[i];
-      swapCopy(p, html);
-    });
+    const captions = templates.get(next) ?? originals;
+    story.paragraphs.forEach((p, i) => swapCopy(p, captions[i]));
     if (story.intro) showIntro();
     else if (!story.done && story.active >= 0) show(story.active);
-    else if (plan === greyWave || wasGuided) explore();
+    else if (plan === featuredPlan || wasGuided) explore();
   };
 }
 
 function mountScatterStory(model) {
   const spec = model.charts.find(chart => chart.id === "scatter");
-  scrollStory({
-    copy: document.querySelector("#scatter-copy"),
+  const frame = spec.frames.length - 1;
+  const copy = document.querySelector("#scatter-copy");
+  const templates = new Map([...copy.querySelectorAll("template[data-scatter]")].map(t =>
+    [t.dataset.scatter, [...t.content.querySelectorAll("p")].map(p => p.innerHTML)]));
+  const story = scrollStory({
+    copy,
     chart: document.querySelector('[data-view="scatter"]'),
     stacked: true,
-    onIntro: () => spec.apply({intro: true, age: 7}),
-    onStep: index => spec.apply({intro: false, age: index < 3 ? 7 : 0}),
-    onDone: done => { if (done) spec.apply({intro: false, age: 0}); },
+    onIntro: () => spec.apply({intro: true, frame, age: scatterStoryAges[0], guided: true}),
+    onStep: index => spec.apply({intro: false, frame, age: scatterStoryAges[index], guided: true, storyLabels: scatterStoryLabels[name]}),
+    onDone: done => { if (done) spec.apply({intro: false, age: 0, guided: false}); },
   });
+  const originals = story.paragraphs.map(p => p.innerHTML);
+  let name = defaultPreset;
+  return preset => {
+    name = templates.has(preset) ? preset : defaultPreset;
+    const captions = templates.get(name) ?? originals;
+    story.paragraphs.forEach((p, i) => swapCopy(p, captions[i]));
+    spec.apply({storyLabels: scatterStoryLabels[name]});
+    story.refresh();
+  };
 }
 
 function mountPicker(picker, model, getSelection, setSelection) {
@@ -503,28 +533,36 @@ function markKeys(root) {
   }
   return keys;
 }
-function snapshot(root) {
-  const attrs = new Map();
-  for (const [key, el] of markKeys(root)) attrs.set(key, Object.fromEntries(tweened.map(a => [a, el.getAttribute(a)])));
-  return attrs;
-}
-function morph(before, root, duration) {
+function morph(before, root, duration, ease) {
   if (reduceMotion || !before.size) return;
-  for (const [key, el] of markKeys(root)) {
+  const svg = root.querySelector("svg");
+  if (!svg) return;
+  const after = markKeys(root);
+  for (const [key, el] of after) {
     const old = before.get(key);
     const mark = select(el);
     if (!old) {
-      if (el.closest("defs") || el.tagName === "text") continue;
+      const fade = el.closest("[data-fade]");
+      if (el.closest("defs") || (fade && fade !== el) || (!fade && el.tagName === "text")) continue;
       const opacity = el.getAttribute("opacity") ?? 1;
-      mark.attr("opacity", 0).transition().duration(duration).ease(easeCubicOut).attr("opacity", opacity);
+      mark.attr("opacity", 0).transition().duration(fade ? duration / 2 : duration).ease(easeCubicOut).attr("opacity", opacity);
       continue;
     }
-    const changed = tweened.filter(a => old[a] !== null && el.getAttribute(a) !== null && old[a] !== el.getAttribute(a));
+    if (el.hasAttribute("data-fade") && old.hasAttribute("opacity") && !el.hasAttribute("opacity")) el.setAttribute("opacity", 1);
+    const changed = tweened.filter(a => old.hasAttribute(a) && el.hasAttribute(a) && old.getAttribute(a) !== el.getAttribute(a));
     if (!changed.length) continue;
     const next = Object.fromEntries(changed.map(a => [a, el.getAttribute(a)]));
-    for (const a of changed) mark.attr(a, old[a]);
-    const t = mark.transition().duration(duration).ease(easeCubicOut);
+    for (const a of changed) mark.attr(a, old.getAttribute(a));
+    const t = mark.transition().duration(duration).ease(ease);
     for (const a of changed) t.attr(a, next[a]);
+  }
+  for (const [key, old] of before) {
+    if (after.has(key) || !old.hasAttribute("data-fade")) continue;
+    const exiting = old.cloneNode(true);
+    exiting.setAttribute("aria-hidden", "true");
+    exiting.style.pointerEvents = "none";
+    svg.prepend(exiting);
+    select(exiting).transition().duration(duration / 2).ease(easeCubicOut).attr("opacity", 0).remove();
   }
 }
 
@@ -532,11 +570,9 @@ function mountChart(container, spec, model) {
   const section = container.append("section").attr("class","chart").attr("data-view",spec.id)
     .attr("aria-labelledby",`${spec.id}-title`);
   section.append("h2").attr("id",`${spec.id}-title`).text(spec.title);
-  section.append("p").attr("class","view-note").text(spec.note);
-  const state = {
-    ...spec.defaults, products: [], frame: spec.frames.length - 1,
-    speed: reduceMotion ? 1300 : 850,
-  };
+  if (spec.note) section.append("p").attr("class","view-note").text(spec.note);
+  const state = {...spec.defaults, products: [], frame: spec.frames.length - 1};
+  const playbackInterval = 850;
   let timer = null;
   let inspected;
   let result;
@@ -546,6 +582,10 @@ function mountChart(container, spec, model) {
   const toolbarWrap = section.append("div").attr("class","toolbar-wrap");
   const toolbarInner = toolbarWrap.append("div").attr("class","toolbar-inner");
   toolbarInner.append("p").attr("class","customize-hint").text("Change these filters and/or timeline to customize this chart.");
+  if (spec.id === "flow") {
+    toolbarInner.append("div").attr("class","presets flow-presets").attr("data-presets","")
+      .attr("role","group").attr("aria-label","Product category presets");
+  }
   const toolbar = toolbarInner.append("div").attr("class","toolbar");
   const fields = toolbar.append("div").attr("class","controls");
   const controls = toolbar.append("div").attr("class","controls playback");
@@ -586,12 +626,10 @@ function mountChart(container, spec, model) {
     const field = parent.append("label").attr("class","field");
     field.append("span").text(config.label);
     const menu = field.append("select").attr("aria-label",config.label).on("change", event => {
-      const wasPlaying = timer !== null;
       pause();
       state[config.key] = typeof state[config.key] === "number" ? +event.target.value : event.target.value;
       inspected = undefined;
-      if (config.key === "speed" && wasPlaying) start(false);
-      else draw();
+      draw();
     });
     dropdowns.set(config.key, menu);
     setOptions(menu, config.options);
@@ -601,7 +639,6 @@ function mountChart(container, spec, model) {
       .attr("value", ([value]) => value).text(([, label]) => label);
   }
   spec.filters.forEach(config => addDropdown(fields, config));
-  addDropdown(controls, {key:"speed",label:"Playback speed",options:[[1300,"Slow"],[850,"Normal"],[425,"Fast"]]});
   const buttons = controls.append("div").attr("class","buttons").attr("role","group").attr("aria-label","Playback controls");
   const addButton = (label, action) => buttons.append("button").attr("type","button").attr("class","icon-button")
     .attr("aria-label",label).attr("data-tooltip",label).html(icons[label]).on("click",action);
@@ -612,6 +649,7 @@ function mountChart(container, spec, model) {
   addButton("Restart", () => start(true));
   const previous = addButton("Previous", () => step(-1));
   const next = addButton("Next", () => step(1));
+  const keyboardHelp = `${spec.id}-keyboard-help`;
   const plot = section.append("div").attr("class","plot").on("click", event => {
     const mark = event.target.closest("[data-mark]");
     if (!mark) {
@@ -628,7 +666,42 @@ function mountChart(container, spec, model) {
       state[key] = state[key] === +value && (key === "body" || key === "diagnosis") ? -1 : +value;
     }
     draw();
+  }).on("keydown", event => {
+    const mark = event.target;
+    if (!mark.matches('[role="button"][data-mark]')) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      mark.dispatchEvent(new MouseEvent("click", {bubbles:true}));
+      return;
+    }
+    if (event.key === "Escape" && inspected) {
+      event.preventDefault();
+      inspected = undefined;
+      draw();
+      return;
+    }
+    const marks = [...plot.node().querySelectorAll('[role="button"][data-mark]')];
+    const index = marks.indexOf(mark);
+    const route = event.key === "ArrowRight" && mark.dataset.mark.startsWith("link:0-")
+      && marks.find(el => el.dataset.mark.startsWith(`link:r-${mark.dataset.mark.slice(7)}-`));
+    const delta = {ArrowLeft:-1, ArrowUp:-1, ArrowRight:1, ArrowDown:1}[event.key];
+    const target = route || (event.key === "Home" ? marks[0] : event.key === "End" ? marks.at(-1)
+      : delta === undefined ? null : marks[(index + delta + marks.length) % marks.length]);
+    if (target) {
+      event.preventDefault();
+      mark.tabIndex = -1;
+      target.tabIndex = 0;
+      target.focus({preventScroll:true});
+    }
+  }).on("focusin", () => {
+    if (timer !== null) { pause(); draw(false); }
   });
+  if (spec.id !== "life") {
+    section.append("p").attr("id",keyboardHelp).attr("class","sr-only")
+      .text(spec.id === "flow"
+        ? "Use the arrow keys to move between bands and Enter to select. After selecting a product and body region, Right Arrow moves to its diagnoses. Escape clears the selection."
+        : "Use the arrow keys to move between products and Enter to inspect one.");
+  }
   const legend = section.append("div").attr("class","legend");
   const detail = section.append("p").attr("class","detail").attr("aria-live","polite").attr("aria-atomic","true");
   const data = section.append("details").attr("class","data").on("toggle", showTable);
@@ -656,11 +729,39 @@ function mountChart(container, spec, model) {
       legend:"", detail:"",
       table:() => "<p>Choose products to see estimates.</p>",
     };
-    const before = snapshot(plot.node());
+    const plotNode = plot.node();
+    const focused = document.activeElement;
+    const hadFocus = plotNode.contains(focused);
+    const tabStop = plotNode.querySelector('[role="button"][tabindex="0"]')?.dataset.mark;
+    const before = markKeys(plotNode);
     plot.html(result.plot);
     // A chart can run its own entrance (the life-cycle dot); everything else morphs from the last frame.
     if (result.animate) result.animate(plot.node(), reduceMotion);
-    else if (!state.intro) morph(before, plot.node(), scrubbing ? 260 : timer === null ? 420 : Math.min(tick * .9, 700));
+    else if (!hadFocus && (!state.intro || spec.id === "flow")) {
+      morph(before, plot.node(), scrubbing ? 260 : timer === null ? 420 : 700, spec.id === "flow" ? easeCubicOut : easeCubicInOut);
+    }
+    if (spec.id !== "life" && section.node().closest(".is-done")) {
+      const marks = [...plotNode.querySelectorAll('[data-tooltip][data-mark]:not([aria-hidden])')]
+        .filter(mark => mark.dataset.mark.startsWith(spec.id === "flow" ? "link:" : "inspect:"));
+      const activeMark = spec.id === "flow" ? `link:${inspected}` : `inspect:${state.inspect}`;
+      const previousMark = hadFocus ? focused.dataset.mark : tabStop;
+      const parentMark = previousMark?.replace(/^link:r-(\d+-\d+)-\d+$/, "link:0-$1");
+      const target = marks.find(mark => mark.dataset.mark === previousMark)
+        ?? marks.find(mark => mark.dataset.mark === parentMark)
+        ?? marks.find(mark => mark.dataset.mark === activeMark) ?? marks[0];
+      if (target) {
+        const svg = plotNode.querySelector("svg");
+        svg.setAttribute("role","group");
+        svg.setAttribute("aria-describedby",keyboardHelp);
+        for (const mark of marks) {
+          mark.setAttribute("role","button");
+          mark.setAttribute("aria-label",mark.dataset.tooltip);
+          mark.setAttribute("aria-pressed",String(mark.dataset.mark === activeMark));
+          mark.tabIndex = mark === target ? 0 : -1;
+        }
+      }
+      if (hadFocus) (target ?? data.select("summary").node()).focus({preventScroll:true});
+    }
     legend.html(result.legend || "").property("hidden",!result.legend);
     detail.attr("aria-live",announce ? "polite" : "off");
     if (detail.text() !== result.detail) detail.text(result.detail);
@@ -684,17 +785,15 @@ function mountChart(container, spec, model) {
     state.frame = Math.max(0,Math.min(spec.frames.length-1,state.frame+direction));
     draw();
   }
-  let tick = state.speed;
-  function start(reset, interval = state.speed) {
+  function start(reset) {
     pause();
-    tick = interval;
     if (reset || state.frame === spec.frames.length-1) state.frame = 0;
     timer = setInterval(() => {
       state.frame++;
       const finished = state.frame === spec.frames.length-1;
       if (finished) pause();
       draw(finished);
-    },interval);
+    },playbackInterval);
     draw();
   }
   if (spec.id === "flow") {
@@ -717,8 +816,11 @@ function mountChart(container, spec, model) {
   };
   let selection = [];
   let story = null;
-  spec.setStory = list => { story = list; setProducts(story ?? selection); };
-  spec.play = interval => start(true, interval);
+  spec.setStory = list => {
+    if (story === list) return;
+    story = list;
+    setProducts(story ?? selection);
+  };
   return products => { selection = products; setProducts(story ?? selection); };
   function setProducts(products) {
     pause();
